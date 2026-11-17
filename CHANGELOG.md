@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13 (2026-11-17)
+
+- Image > Generate takes several reference images in one generation: Reference Images (Binary Fields) and Reference Image URLs now take comma-separated lists (fields first, then URLs, up to 16), sent in order, so a model such as Nano Banana or Qwen Image can follow a layout and two characters together. Say in the prompt which image is which. One reference works as before.
+
 ## 0.1.12 (2026-11-12)
 
 - Video > Generate can end a clip on a picture: new End Image (Binary Field) and End Image URL options, sent with the opening image so the clip goes from one picture to the other (start and end frames). For models whose frame_images include last_frame (listed by Model > Get), such as Veo 3.1, Kling 3.0, Seedance 2.0 and 2.5, Wan 3.0 and Hailuo 3. Not combined with reference images.

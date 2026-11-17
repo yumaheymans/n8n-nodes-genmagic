@@ -126,6 +126,27 @@ test('image: a reference image from a binary field is sent inline as a data URL'
 	assert.equal(items[0].binary, undefined);
 });
 
+test('image: several references (fields, then URLs) are sent in order as an image list', async () => {
+	const jpeg = Buffer.from('JPEG').toString('base64');
+	const { ctx, calls } = context({
+		params: {
+			resource: 'image',
+			operation: 'generate',
+			prompt: 'the hero and the sidekick in the blueprint layout',
+			options: { referenceImageField: 'blueprint, hero', referenceImageUrl: 'https://example.com/sidekick.png' },
+			downloadFile: false,
+		},
+		binary: { blueprint: { mimeType: 'image/png', data: jpeg }, hero: { mimeType: 'image/jpeg', data: jpeg } },
+		api: [{ body: { data: [{ url: MEDIA }] } }],
+	});
+	await run(ctx);
+	assert.deepEqual(calls[0].body.image, [
+		`data:image/png;base64,${jpeg}`,
+		`data:image/jpeg;base64,${jpeg}`,
+		'https://example.com/sidekick.png',
+	]);
+});
+
 test('image: a file on another host is never downloaded; the URL is returned with the reason', async () => {
 	const elsewhere = 'https://cdn.example.com/a.png';
 	const { ctx, downloads } = context({

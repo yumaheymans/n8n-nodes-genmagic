@@ -288,12 +288,20 @@ function listOf(value: unknown): string[] {
 		.filter(Boolean);
 }
 
-async function referenceImage(
+/** The image operation's reference images, in order: the binary fields, then the URLs (each option comma-separated). */
+async function referenceImages(
 	this: IExecuteFunctions,
 	i: number,
 	options: IDataObject,
-): Promise<string | undefined> {
-	return await imageInput.call(this, i, options.referenceImageField, options.referenceImageUrl, 'reference image');
+): Promise<string[]> {
+	return [
+		...(await Promise.all(
+			listOf(options.referenceImageField).map(
+				async (field) => (await imageInput.call(this, i, field, '', 'reference image')) as string,
+			),
+		)),
+		...listOf(options.referenceImageUrl),
+	];
 }
 
 async function generateImage(this: IExecuteFunctions, i: number): Promise<Output[]> {
@@ -304,8 +312,9 @@ async function generateImage(this: IExecuteFunctions, i: number): Promise<Output
 	if (options.size) body.size = options.size;
 	if (options.type === 'logo') body.type = 'logo';
 	if (typeof options.n === 'number' && options.n > 1) body.n = Math.min(Math.floor(options.n), 4);
-	const image = await referenceImage.call(this, i, options);
-	if (image) body.image = image;
+	// One reference is the picture to edit; several go as a list the model follows together (the API's `image`).
+	const references = await referenceImages.call(this, i, options);
+	if (references.length) body.image = references.length === 1 ? references[0] : references;
 
 	const { body: result, headers } = await genMagicRequest.call(
 		this,

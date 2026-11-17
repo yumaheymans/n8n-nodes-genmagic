@@ -66,21 +66,22 @@ export const imageFields: INodeProperties[] = [
 				description: 'How many images to generate (each is returned as its own item)',
 			},
 			{
-				displayName: 'Reference Image (Binary Field)',
-				name: 'referenceImageField',
-				type: 'string',
-				default: '',
-				placeholder: 'e.g. data',
-				description:
-					'The input binary field holding an image to edit or restyle (PNG, JPEG or WebP, up to 10 MB)',
-			},
-			{
-				displayName: 'Reference Image URL',
+				displayName: 'Reference Image URLs',
 				name: 'referenceImageUrl',
 				type: 'string',
 				default: '',
 				placeholder: 'e.g. https://example.com/photo.jpg',
-				description: 'An https URL of an image to edit or restyle',
+				description:
+					'Comma-separated https URLs of images to edit or follow, added after the reference image fields',
+			},
+			{
+				displayName: 'Reference Images (Binary Fields)',
+				name: 'referenceImageField',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. data, or blueprint, hero, sidekick',
+				description:
+					'Comma-separated input binary fields with images (PNG, JPEG or WebP, up to 10 MB each). One is the picture to edit or restyle; several are references the model follows together, such as a layout and two characters: say in the prompt which is which, in the order given. Up to 16 with the URLs below, on models that take several (Nano Banana, Qwen Image and the like).',
 			},
 			{
 				displayName: 'Size',
