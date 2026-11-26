@@ -566,3 +566,19 @@ test('plan hint: credit to spare, no offer, or a failed offer read leave the run
 	assert.equal((await run(old.ctx)).length, 1, 'an n8n without execution hints asks for nothing');
 	assert.equal(old.calls.length, 1);
 });
+
+// Since 2026-11-11 GenMagic serves new files from its own media store (a Vercel Blob store); the node downloads them like
+// any file of GenMagic's (0.1.14 and before refused them as another host).
+test('image: a file in GenMagic\'s media store is downloaded as binary', async () => {
+	const blob = 'https://axrsv1b9sa2ny4qv.public.blob.vercel-storage.com/creations/u1/a.webp';
+	const { ctx, downloads } = context({
+		params: { resource: 'image', operation: 'generate', prompt: 'a red fox', model: 'auto', downloadFile: true, binaryPropertyName: 'data' },
+		api: [{ body: { created: 1, data: [{ url: blob }] }, headers: { 'x-cost-cents': '6', 'x-credits-remaining': '500' } }],
+		media: { [blob]: { type: 'image/webp', data: 'WEBPDATA' } },
+	});
+	const items = await run(ctx);
+	assert.deepEqual(downloads, [blob]);
+	assert.equal(items[0].binary.data.mimeType, 'image/webp');
+	assert.equal(items[0].json.url, blob);
+	assert.equal(items[0].json.file_error, undefined);
+});

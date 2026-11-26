@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.15 (2026-11-26)
+
+- Generated files are returned as binary data again. Since November 11 GenMagic serves new files from its own media store (axrsv1b9sa2ny4qv.public.blob.vercel-storage.com), which the node did not count among GenMagic's hosts, so every Image, Video and Audio result came back with its URL and the note "files are only downloaded from GenMagic's own hosts" instead of the file. The media store is now one of the hosts files are downloaded from.
+
 ## 0.1.14 (2026-11-26)
 
 - When a run leaves the balance too small for the next run like it, the output pane shows a hint: the monthly plan that keeps the workflow running, sized to what that run cost (about how many runs like it a month the plan covers), with a link to a secure checkout for the account (no sign-in for an account that has not paid before) and a one-off top-up beside it. It is read from GenMagic's GET /api/v1/billing/offer, shown at most once per execution, and never changes a run's output or fails it.
