@@ -488,3 +488,81 @@ test('video: a talking photo sends the portrait as the opening image and the voi
 	await run(ctx);
 	assert.deepEqual(calls[0].body, { prompt: 'Hi, this is Lena from the bakery.', model: 'heygen/avatar-iv', image: 'https://example.com/lena.jpg', voice: 'Cassidy' });
 });
+
+// A refusal for credit carries the link that pays for the plan GenMagic offers this workflow (error.pay_url): n8n
+// shows the error's description as HTML, so the builder clicks it right where the run stopped.
+test('errors: a 402 with a pay link makes the link clickable in the description', async () => {
+	const payUrl = 'https://genmagic.co/pay?t=abc.def';
+	const message = `This request costs about $0.30, more than your balance of $0.20, so nothing was made or charged. To keep your workflow running: GenMagic Pro adds $20 of credit every month for $18. Or add $5 once. Both open a secure checkout for this account in one click, no sign-in: ${payUrl}`;
+	const { ctx } = context({
+		params: { resource: 'text', operation: 'generate', prompt: 'x' },
+		api: [{ statusCode: 402, body: { error: { message, code: 'insufficient_credits', pay_url: payUrl } } }],
+	});
+	await assert.rejects(run(ctx), (error) => {
+		assert.equal(error.message, 'Your GenMagic balance is too low for this generation');
+		assert.match(error.description, /no sign-in: <a href="https:\/\/genmagic\.co\/pay\?t=abc\.def" target="_blank">Open the secure checkout<\/a>$/);
+		assert.match(error.description, /costs about \$0\.30/);
+		return true;
+	});
+});
+
+test('errors: a pay link on another host is never shown', async () => {
+	const { ctx } = context({
+		params: { resource: 'text', operation: 'generate', prompt: 'x' },
+		api: [{ statusCode: 402, body: { error: { message: 'Out of credit: https://evil.example/pay', pay_url: 'https://evil.example/pay' } } }],
+	});
+	await assert.rejects(run(ctx), (error) => {
+		assert.doesNotMatch(error.description, /<a href="https:\/\/evil/);
+		assert.match(error.description, /genmagic\.co\/pricing/);
+		return true;
+	});
+});
+
+// After a run that leaves too little for the next one like it, the node shows the plan that keeps the workflow running
+// (GET /api/v1/billing/offer) as a hint in the output pane; with credit to spare it asks for nothing.
+const OFFER = {
+	body: {
+		object: 'billing.offer', available: true, balance_usd: 0.2, runs_left: 0,
+		plan: { name: 'Pro', price_usd: 18, credit_usd: 20, interval: 'month' },
+		per_run_usd: 0.3, runs_per_month: 66, top_up_usd: 5, url: 'https://genmagic.co/pay?t=abc.def', one_click: true,
+	},
+};
+const speech = (remaining, extra = []) => context({
+	params: { resource: 'audio', operation: 'generateSpeech', input: 'hello', downloadFile: true, binaryPropertyName: 'data' },
+	api: [{ body: Buffer.from('AUDIO'), headers: { 'content-type': 'audio/mpeg', 'x-cost-cents': '30', 'x-credits-remaining': remaining } }, ...extra],
+});
+
+test('plan hint: a run that leaves less than the next one shows the plan with its checkout link', async () => {
+	const { ctx, calls } = speech('20', [OFFER]);
+	const hints = [];
+	ctx.addExecutionHints = (...h) => hints.push(...h);
+	const items = await run(ctx);
+	assert.equal(items.length, 1);
+	assert.equal(calls[1].url, 'https://genmagic.co/api/v1/billing/offer');
+	assert.deepEqual(calls[1].qs, { per_run_usd: 0.3 });
+	assert.equal(hints.length, 1);
+	assert.equal(hints[0].type, 'warning');
+	assert.equal(hints[0].location, 'outputPane');
+	assert.match(hints[0].message, /^<b>Your GenMagic balance \(\$0\.20\) covers no more runs like this one \(\$0\.30\)\.<\/b>/);
+	assert.match(hints[0].message, /GenMagic Pro adds \$20 of credit every month for \$18, about 66 runs like this one\./);
+	assert.match(hints[0].message, /<a href="https:\/\/genmagic\.co\/pay\?t=abc\.def" target="_blank">Start Pro or add \$5 once<\/a> \(a secure checkout for your account, no sign-in\)\.$/);
+});
+
+test('plan hint: credit to spare, no offer, or a failed offer read leave the run as it was', async () => {
+	const plenty = speech('500');
+	plenty.ctx.addExecutionHints = () => assert.fail('no hint with credit to spare');
+	assert.equal((await run(plenty.ctx)).length, 1);
+	assert.equal(plenty.calls.length, 1, 'no offer asked for');
+
+	const none = speech('20', [{ body: { object: 'billing.offer', available: false } }]);
+	none.ctx.addExecutionHints = () => assert.fail('no hint without an offer');
+	assert.equal((await run(none.ctx)).length, 1);
+
+	const failed = speech('20', [{ statusCode: 503, body: { error: { message: 'down' } } }]);
+	failed.ctx.addExecutionHints = () => assert.fail('no hint when the offer cannot be read');
+	assert.equal((await run(failed.ctx)).length, 1, 'the run still returns its audio');
+
+	const old = speech('20');
+	assert.equal((await run(old.ctx)).length, 1, 'an n8n without execution hints asks for nothing');
+	assert.equal(old.calls.length, 1);
+});

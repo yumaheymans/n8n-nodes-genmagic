@@ -23,6 +23,7 @@ import {
 	getVideoModels,
 } from './models';
 import type { ModelParameter } from './descriptions/shared';
+import { addPlanHint } from './planHint';
 import { downloadFile, fileName, genMagicRequest, header, metering, mimeType } from './transport';
 
 /** How often a video job is checked while the node waits for it. */
@@ -151,6 +152,8 @@ export class GenMagic implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
+		// One plan hint per execution at most (planHint.ts), after the first run that leaves too little for the next.
+		let hinted = false;
 
 		for (let i = 0; i < items.length; i++) {
 			try {
@@ -199,6 +202,12 @@ export class GenMagic implements INodeType {
 						};
 					}
 					returnData.push(item);
+				}
+				if (!hinted && resource !== 'model' && resource !== 'account') {
+					for (const output of outputs) {
+						hinted = await addPlanHint.call(this, output.json, i);
+						if (hinted) break;
+					}
 				}
 			} catch (error) {
 				if (this.continueOnFail()) {

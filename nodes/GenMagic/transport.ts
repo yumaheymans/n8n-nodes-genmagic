@@ -23,7 +23,7 @@ import { NodeApiError } from 'n8n-workflow';
 export const BASE_URL = 'https://genmagic.co';
 
 /** This package's version, sent as X-GenMagic-Client. The tests fail when it differs from package.json. */
-export const PACKAGE_VERSION = '0.1.13';
+export const PACKAGE_VERSION = '0.1.14';
 
 const UTM = 'utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms';
 const KEYS_URL = `${BASE_URL}/get-api-key?${UTM}`;
@@ -108,8 +108,10 @@ async function send(
 	return { body: response.body, headers: response.headers ?? {} };
 }
 
-/** GenMagic's error envelope, from a parsed JSON body or the raw bytes of a file request. */
-function errorBody(body: unknown): { code: string; message: string } {
+/** GenMagic's error envelope, from a parsed JSON body or the raw bytes of a file request. `payUrl`: on a refusal for
+ *  credit, the link that pays for the plan GenMagic offers this workflow (a secure checkout for the account, with no
+ *  sign-in when the account never paid). */
+function errorBody(body: unknown): { code: string; message: string; payUrl?: string } {
 	let data: unknown = body;
 	if (Buffer.isBuffer(data) || data instanceof ArrayBuffer) {
 		const text = Buffer.from(data as Buffer).toString('utf8');
@@ -128,10 +130,11 @@ function errorBody(body: unknown): { code: string; message: string } {
 	}
 	const error = (data as { error?: unknown } | null)?.error;
 	if (error && typeof error === 'object') {
-		const { code, message } = error as { code?: unknown; message?: unknown };
+		const { code, message, pay_url: payUrl } = error as { code?: unknown; message?: unknown; pay_url?: unknown };
 		return {
 			code: typeof code === 'string' ? code : '',
 			message: typeof message === 'string' ? message : '',
+			...(typeof payUrl === 'string' && isGenMagicUrl(payUrl) ? { payUrl } : {}),
 		};
 	}
 	return { code: '', message: '' };
@@ -143,7 +146,7 @@ export function apiError(
 	body: unknown,
 	itemIndex?: number,
 ): NodeApiError {
-	const { code, message: detail } = errorBody(body);
+	const { code, message: detail, payUrl } = errorBody(body);
 	const said = detail || `HTTP ${status}`;
 	let message = `GenMagic error: ${said}`;
 	let description = code ? `GenMagic error code: ${code}` : undefined;
@@ -156,7 +159,10 @@ export function apiError(
 		description = `${said}. Open ${VERIFY_URL}, then run the node again.`;
 	} else if (status === 402) {
 		message = 'Your GenMagic balance is too low for this generation';
-		description = `${said}. Add credits at ${PRICING_URL}`;
+		// n8n shows a description as HTML, so the way to pay is a link the builder can click, right where the run stopped.
+		description = payUrl
+			? linked(said, payUrl, 'Open the secure checkout')
+			: `${linked(said)} Add credits at ${anchor(PRICING_URL, 'genmagic.co/pricing')}.`;
 	} else if (status === 429) {
 		message = 'GenMagic rate limit reached';
 		description = `${said}. Wait a moment, then run the node again.`;
@@ -171,6 +177,43 @@ export function apiError(
 		httpCode: String(status),
 		itemIndex,
 	});
+}
+
+/** True for an https address on GenMagic's own site: the only links this node puts in front of a builder. */
+function isGenMagicUrl(url: string): boolean {
+	try {
+		const u = new URL(url);
+		return u.protocol === 'https:' && (u.hostname === 'genmagic.co' || u.hostname.endsWith('.genmagic.co'));
+	} catch {
+		return false;
+	}
+}
+
+function escapeHtml(text: string): string {
+	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** A link n8n renders in an error description or a hint (both are shown as sanitized HTML). */
+export function anchor(url: string, label: string): string {
+	return `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(label)}</a>`;
+}
+
+/**
+ * GenMagic's own words as HTML for n8n: escaped, with each GenMagic address made a link. The pay link (`payUrl`) gets
+ * `payLabel` instead of its long signed address, so the sentence reads "... no sign-in: Open the secure checkout".
+ */
+export function linked(text: string, payUrl?: string, payLabel?: string): string {
+	return text
+		.split(/(https:\/\/[^\s)]+)/)
+		.map((part, index) => {
+			if (index % 2 === 0) return escapeHtml(part);
+			const url = part.replace(/[.,;]+$/, '');
+			const tail = part.slice(url.length);
+			if (!isGenMagicUrl(url)) return escapeHtml(part);
+			const label = payUrl && url === payUrl && payLabel ? payLabel : url.replace(/^https:\/\//, '').replace(/\?.*$/, '');
+			return anchor(url, label) + escapeHtml(tail);
+		})
+		.join('');
 }
 
 /** What a call cost and what is left, in US dollars, from GenMagic's metering headers. */

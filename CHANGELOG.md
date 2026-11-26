@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.14 (2026-11-26)
+
+- When a run leaves the balance too small for the next run like it, the output pane shows a hint: the monthly plan that keeps the workflow running, sized to what that run cost (about how many runs like it a month the plan covers), with a link to a secure checkout for the account (no sign-in for an account that has not paid before) and a one-off top-up beside it. It is read from GenMagic's GET /api/v1/billing/offer, shown at most once per execution, and never changes a run's output or fails it.
+- "Your GenMagic balance is too low for this generation" now links the way to pay: the error's description shows GenMagic's own message (what the run costs, what the balance holds, the plan sized to it) with the checkout as a link you can click, where it used to be an address in plain text.
+
 ## 0.1.13 (2026-11-17)
 
 - Image > Generate takes several reference images in one generation: Reference Images (Binary Fields) and Reference Image URLs now take comma-separated lists (fields first, then URLs, up to 16), sent in order, so a model such as Nano Banana or Qwen Image can follow a layout and two characters together. Say in the prompt which image is which. One reference works as before.

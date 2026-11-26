@@ -75,7 +75,7 @@ Example workflow ideas:
 
 The node is free. Generations are billed to your GenMagic balance. The model dropdowns show each model's listed price (per 1M tokens for text, per image, per minute of speech, and the lowest per-second rate for video); the exact amount a generation cost comes back with its result as `cost_usd`, together with your remaining balance as `balance_usd`. Every model's price, side by side, is on [video API pricing](https://genmagic.co/video-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) and [image API pricing](https://genmagic.co/image-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). Add credits at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 
-If a run fails with "Your GenMagic balance is too low for this generation", add credits and run it again. Nothing is billed for a request that is refused or fails.
+When a run leaves your balance too small for the next run like it, the output pane shows a hint with the monthly plan that keeps the workflow running (sized to what that run cost, with about how many runs a month it covers) and a link to a secure checkout for your account. If a run fails with "Your GenMagic balance is too low for this generation", the error says what the run costs, what your balance holds and the same plan, with a link to pay for it; then run the workflow again. Your API key and credential stay the same. Nothing is billed for a request that is refused or fails.
 
 ## Compatibility
 
