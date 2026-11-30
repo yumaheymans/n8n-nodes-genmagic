@@ -1,7 +1,8 @@
 /**
  * The hint a builder sees in n8n's output pane after a run that leaves too little credit for the next one like it: the
- * monthly plan GenMagic sizes to what this run cost (about how many runs a month it covers) and a link that opens a
- * secure checkout for the account (with no sign-in when the account never paid). It comes from GenMagic's
+ * offer GenMagic leads with for the account (its `lead`), either the monthly plan sized to what this run cost (about how
+ * many runs a month it covers) or a one-off top-up (about how many more runs like it), and a link that opens a secure
+ * checkout for the account (with no sign-in when the account never paid). It comes from GenMagic's
  * GET /api/v1/billing/offer, the same offer a refusal for credit carries, so the builder meets it while the workflow
  * still works, before a run stops on an empty balance.
  *
@@ -23,6 +24,10 @@ interface Offer {
 	plan?: { name?: string; price_usd?: number; credit_usd?: number };
 	runs_per_month?: number | null;
 	top_up_usd?: number;
+	/** About how many runs like this one the one-off top-up covers. */
+	top_up_runs?: number | null;
+	/** What GenMagic's offer leads with for this account: the monthly plan, or the one-off top-up (`url` opens it). */
+	lead?: 'plan' | 'top_up';
 	url?: string;
 	one_click?: boolean;
 }
@@ -55,11 +60,18 @@ export function hintMessage(offer: Offer, cost: number, balance: number): string
 	}
 	const left = Math.floor(balance / cost);
 	const head = `Your GenMagic balance (${usd(balance)}) covers ${left === 0 ? 'no more runs' : 'one more run'} like this one (${usd(cost)}).`;
+	const how = offer.one_click ? ' (a secure checkout for your account, no sign-in)' : '';
+	// GenMagic says which offer leads for this account: the one-off top-up, with the plan one press away on its page.
+	if (offer.lead === 'top_up' && typeof offer.top_up_usd === 'number') {
+		const runs = offer.top_up_runs
+			? ` (about ${offer.top_up_runs.toLocaleString('en-US')} more runs like this one)`
+			: '';
+		return `<b>${head}</b> To keep this workflow running, add ${usd(offer.top_up_usd)} once${runs}: no subscription, and the credit does not expire. ${anchor(offer.url, `Add ${usd(offer.top_up_usd)}`)}${how}.`;
+	}
 	const runs = offer.runs_per_month
 		? `, about ${offer.runs_per_month.toLocaleString('en-US')} runs like this one`
 		: '';
 	const once = typeof offer.top_up_usd === 'number' ? ` or add ${usd(offer.top_up_usd)} once` : '';
-	const how = offer.one_click ? ' (a secure checkout for your account, no sign-in)' : '';
 	return `<b>${head}</b> To keep this workflow running: GenMagic ${plan.name} adds ${usd(plan.credit_usd)} of credit every month for ${usd(plan.price_usd)}${runs}. ${anchor(offer.url, `Start ${plan.name}${once}`)}${how}.`;
 }
 

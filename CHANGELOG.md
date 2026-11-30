@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.17 (2026-11-30)
+
+- The hint after a run that leaves too little credit for the next one like it now follows the offer GenMagic leads with for the account (the `lead` of GET /api/v1/billing/offer): when it is the one-off top-up, the hint says what $5 adds in runs like that one, with no subscription, and links that top-up's checkout; otherwise it names the monthly plan as before. An older GenMagic answer without `lead` reads as the plan.
+
 ## 0.1.16 (2026-11-30)
 
 - The GenMagic API credential shows what GenMagic costs above its field: a one-time $0.50 starter credit for a new, verified account (one per person), then pay as you go from the balance with top-ups from $5 and no subscription, prices in each model dropdown and on every result, and a link to the page that gives the key and adds credit. The README's Credentials and Pricing sections say the same.

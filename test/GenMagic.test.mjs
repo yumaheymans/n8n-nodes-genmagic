@@ -548,6 +548,18 @@ test('plan hint: a run that leaves less than the next one shows the plan with it
 	assert.match(hints[0].message, /<a href="https:\/\/genmagic\.co\/pay\?t=abc\.def" target="_blank">Start Pro or add \$5 once<\/a> \(a secure checkout for your account, no sign-in\)\.$/);
 });
 
+test('plan hint: an account GenMagic leads with the one-off top-up reads the top-up first, its link on it', async () => {
+	const topUp = { body: { ...OFFER.body, lead: 'top_up', top_up_runs: 16, url: 'https://genmagic.co/pay?t=top.up' } };
+	const { ctx } = speech('20', [topUp]);
+	const hints = [];
+	ctx.addExecutionHints = (...h) => hints.push(...h);
+	assert.equal((await run(ctx)).length, 1);
+	assert.equal(hints.length, 1);
+	assert.match(hints[0].message, /^<b>Your GenMagic balance \(\$0\.20\) covers no more runs like this one \(\$0\.30\)\.<\/b> To keep this workflow running, add \$5 once \(about 16 more runs like this one\): no subscription/);
+	assert.match(hints[0].message, /<a href="https:\/\/genmagic\.co\/pay\?t=top\.up" target="_blank">Add \$5<\/a> \(a secure checkout for your account, no sign-in\)\.$/);
+	assert.doesNotMatch(hints[0].message, /every month/);
+});
+
 test('plan hint: credit to spare, no offer, or a failed offer read leave the run as it was', async () => {
 	const plenty = speech('500');
 	plenty.ctx.addExecutionHints = () => assert.fail('no hint with credit to spare');

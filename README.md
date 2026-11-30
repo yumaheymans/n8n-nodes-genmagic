@@ -95,6 +95,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 
 ## Version history
 
+### 0.1.17
+
+The hint when one run is left follows the offer GenMagic leads with for your account: the plan, or a one-off $5 top-up counted in runs like your last one.
+
 ### 0.1.16
 
 The GenMagic API credential says up front what GenMagic costs: the $0.50 starter credit, pay as you go from $5 with no subscription, and where to add credit.
