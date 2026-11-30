@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16 (2026-11-30)
+
+- The GenMagic API credential shows what GenMagic costs above its field: a one-time $0.50 starter credit for a new, verified account (one per person), then pay as you go from the balance with top-ups from $5 and no subscription, prices in each model dropdown and on every result, and a link to the page that gives the key and adds credit. The README's Credentials and Pricing sections say the same.
+
 ## 0.1.15 (2026-11-26)
 
 - Generated files are returned as binary data again. Since November 11 GenMagic serves new files from its own media store (axrsv1b9sa2ny4qv.public.blob.vercel-storage.com), which the node did not count among GenMagic's hosts, so every Image, Video and Audio result came back with its URL and the note "files are only downloaded from GenMagic's own hosts" instead of the file. The media store is now one of the hosts files are downloaded from.

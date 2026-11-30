@@ -41,7 +41,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 
 ## Credentials
 
-1. Open [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). It takes you through a free account and email verification to your API key. New accounts start with a small free credit.
+1. Open [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). It takes you through a free account and email verification to your API key. A new account gets a one-time $0.50 starter credit once its email is verified (one per person). The same page shows your balance and adds credit, from $5, when you need it.
 2. In n8n, create a **GenMagic API** credential and paste the key. n8n checks it by reading your balance, which costs nothing.
 
 ## Usage
@@ -73,7 +73,11 @@ Example workflow ideas:
 
 ## Pricing
 
-The node is free. Generations are billed to your GenMagic balance. The model dropdowns show each model's listed price (per 1M tokens for text, per image, per minute of speech, and the lowest per-second rate for video); the exact amount a generation cost comes back with its result as `cost_usd`, together with your remaining balance as `balance_usd`. Every model's price, side by side, is on [video API pricing](https://genmagic.co/video-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) and [image API pricing](https://genmagic.co/image-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). Add credits at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
+The node is free, and GenMagic is pay as you go, with no subscription:
+
+- **To start:** a new account gets a one-time $0.50 starter credit once its email is verified (one per person).
+- **After that:** each run is paid from your GenMagic balance. Top-ups start at $5 and top-up credit never expires. For workflows that run on a schedule, a monthly plan adds more credit than it costs. Add credit on the page that gives you your key, [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms), or at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
+- **What a run costs:** you see it before and after. The model dropdowns show each model's listed price (per 1M tokens for text, per image, per minute of speech, and the lowest per-second rate for video); the exact amount a generation cost comes back with its result as `cost_usd`, together with your remaining balance as `balance_usd`. Every model's price, side by side, is on [video API pricing](https://genmagic.co/video-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) and [image API pricing](https://genmagic.co/image-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 
 When a run leaves your balance too small for the next run like it, the output pane shows a hint with the monthly plan that keeps the workflow running (sized to what that run cost, with about how many runs a month it covers) and a link to a secure checkout for your account. If a run fails with "Your GenMagic balance is too low for this generation", the error says what the run costs, what your balance holds and the same plan, with a link to pay for it; then run the workflow again. Your API key and credential stay the same. Nothing is billed for a request that is refused or fails.
 
@@ -90,6 +94,22 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.1.16
+
+The GenMagic API credential says up front what GenMagic costs: the $0.50 starter credit, pay as you go from $5 with no subscription, and where to add credit.
+
+### 0.1.15
+
+Generated images, videos and audio come back as binary data again: the node downloads files from GenMagic's media store, where new files have been kept since November 11.
+
+### 0.1.14
+
+A hint in the output pane when the balance covers at most one more run like the last one (the plan that keeps the workflow running, or a one-off top-up), and a link you can click to pay when a run is refused for credit.
+
+### 0.1.8 to 0.1.13
+
+Several reference images in Image > Generate, start and end frames and talking-photo models in Video > Generate, a 600-second default wait for video, and nodes-panel search terms. See [CHANGELOG.md](https://github.com/yumaheymans/n8n-nodes-genmagic/blob/main/CHANGELOG.md).
 
 ### 0.1.7
 
