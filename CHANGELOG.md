@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The credential's test request names the node (`X-GenMagic-Client: n8n-node/<version>`), so a key saved in n8n is told apart from one used in someone's own code. Run the community-package scanner on it before release (the credential now imports PACKAGE_VERSION from the transport).
+
+## 0.1.18 (2026-12-03)
+
+- Updated nodes-panel search aliases for the current video catalog: replaced `Kling` (removed from the catalog on November 26, 2026) with `Wan` and added `image to video` beside `text to video`.
+- Updated the node description, package metadata and README to list Wan, Veo and Seedance instead of Kling.
+
 ## 0.1.17 (2026-11-30)
 
 - The hint after a run that leaves too little credit for the next one like it now follows the offer GenMagic leads with for the account (the `lead` of GET /api/v1/billing/offer): when it is the one-off top-up, the hint says what $5 adds in runs like that one, with no subscription, and links that top-up's checkout; otherwise it names the monthly plan as before. An older GenMagic answer without `lead` reads as the plan.

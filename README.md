@@ -2,7 +2,7 @@
 
 This is an n8n community node. It lets you use [GenMagic](https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) in your n8n workflows.
 
-GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft and more), video (Veo, Kling, Seedance, Hailuo, Runway and more), speech, music and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
+GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft and more), video (Veo, Seedance, Wan, Hailuo, Runway and more), speech, music and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/n8n-community-license/community-license/) workflow automation platform.
 
@@ -20,6 +20,8 @@ GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models 
 GenMagic is a verified community node, so it installs from the nodes panel on n8n Cloud and on self-hosted n8n: open the nodes panel, search for GenMagic (or for what you want to make, such as video or text to speech), select it under More from the community and select Install. See n8n's guide to [installing verified community nodes](https://docs.n8n.io/integrations/community-nodes/installation/verified-install/); an instance owner or admin installs it once for everyone on the instance.
 
 On self-hosted n8n you can also follow the [GUI installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation/) and install the package `n8n-nodes-genmagic` from Settings > Community Nodes.
+
+No n8n server yet? [Hostinger's n8n VPS](https://www.hostg.xyz/aff_c?offer_id=815&aff_id=247793) installs self-hosted n8n with community nodes enabled (affiliate link: GenMagic earns a commission, your price is the same).
 
 ## Operations
 
@@ -94,6 +96,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.1.18
+
+Nodes-panel search aliases updated for the current video catalog (replaced Kling with Wan and added image to video).
 
 ### 0.1.17
 
