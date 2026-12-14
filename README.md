@@ -21,8 +21,6 @@ GenMagic is a verified community node, so it installs from the nodes panel on n8
 
 On self-hosted n8n you can also follow the [GUI installation guide](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation/) and install the package `n8n-nodes-genmagic` from Settings > Community Nodes.
 
-No n8n server yet? [Hostinger's n8n VPS](https://www.hostg.xyz/aff_c?offer_id=815&aff_id=247793) installs self-hosted n8n with community nodes enabled (affiliate link: GenMagic earns a commission, your price is the same).
-
 ## Operations
 
 | Resource | Operation | What it does |
@@ -96,6 +94,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.1.19
+
+The credential's connection test names the node like every other request, and the node's metadata gives its current version (2.0).
 
 ### 0.1.18
 

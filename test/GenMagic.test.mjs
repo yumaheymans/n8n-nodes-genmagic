@@ -405,7 +405,8 @@ test('codex: declared in the description, which is all n8n lists and searches, a
 	const { codex } = new GenMagic().description;
 	const { node, nodeVersion, codexVersion, ...fromFile } = require('../dist/nodes/GenMagic/GenMagic.node.json');
 	assert.equal(node, 'n8n-nodes-genmagic.genMagic');
-	assert.equal(nodeVersion, '1.0');
+	// The latest version in description.version, as n8n's review asks (0.1.19).
+	assert.equal(nodeVersion, '2.0');
 	assert.equal(codexVersion, '1.0');
 	assert.deepEqual(fromFile, codex);
 	// The nodes panel matches a search against the display name and these aliases only.

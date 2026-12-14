@@ -1,3 +1,4 @@
+import { PACKAGE_VERSION } from '../nodes/GenMagic/transport';
 import type {
 	IAuthenticateGeneric,
 	Icon,
@@ -51,12 +52,15 @@ export class GenMagicApi implements ICredentialType {
 		},
 	};
 
-	// Reading the balance spends nothing, so it is a free way to check the key.
+	// Reading the balance spends nothing, so it is a free way to check the key. It names the node like every other
+	// request (transport.ts), so GenMagic can tell a key saved in n8n from one used in someone's own code: without it the
+	// test arrives as n8n's HTTP library (axios), which says nothing about where the key went.
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: 'https://genmagic.co',
 			url: '/api/v1/usage',
 			method: 'GET',
+			headers: { 'X-GenMagic-Client': `n8n-node/${PACKAGE_VERSION}` },
 		},
 	};
 }

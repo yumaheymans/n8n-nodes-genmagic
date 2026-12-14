@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.19 (2026-12-14)
 
-- The credential's test request names the node (`X-GenMagic-Client: n8n-node/<version>`), so a key saved in n8n is told apart from one used in someone's own code. Run the community-package scanner on it before release (the credential now imports PACKAGE_VERSION from the transport).
+- The credential's test request names the node (`X-GenMagic-Client: n8n-node/<version>`), like every other request the node sends, so a key saved in n8n is told apart from one used in someone's own code.
+- `GenMagic.node.json` gives `nodeVersion` 2.0, the node's latest version (it said 1.0).
+- Removed the self-hosting affiliate line from the README.
 
 ## 0.1.18 (2026-12-03)
 
