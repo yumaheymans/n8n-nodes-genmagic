@@ -69,14 +69,17 @@ const GENMAGIC_CODEX: NonNullable<INodeTypeDescription['codex']> = {
 		'AI image generator',
 		'image generation',
 		'image editing',
+		'remove background',
 		'AI video generator',
 		'video generation',
 		'logo',
 		'LLM',
 		'Veo',
 		'Wan',
+		'HappyWan',
 		'Seedance',
 		'Hailuo',
+		'HeyGen',
 		'Runway',
 		'Nano Banana',
 		'GPT Image',
@@ -96,7 +99,7 @@ export class GenMagic implements INodeType {
 		version: [1, 2],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Generate images, video, music, speech and text with 450+ AI models (Veo, Seedance, Wan, Nano Banana, FLUX, GPT Image) through one GenMagic API key',
+			'Generate or remove backgrounds from images, and make video, music, speech and text with 450+ AI models (Veo, Seedance, HappyWan, Wan, Nano Banana, FLUX, GPT Image) through one GenMagic API key',
 		codex: GENMAGIC_CODEX,
 		defaults: {
 			name: 'GenMagic',
@@ -164,6 +167,8 @@ export class GenMagic implements INodeType {
 
 				if (resource === 'image' && operation === 'generate') {
 					outputs = await generateImage.call(this, i);
+				} else if (resource === 'image' && operation === 'removeBackground') {
+					outputs = [await removeBackground.call(this, i)];
 				} else if (resource === 'video' && operation === 'generate') {
 					outputs = [await generateVideo.call(this, i)];
 				} else if (resource === 'video' && operation === 'get') {
@@ -360,6 +365,47 @@ async function generateImage(this: IExecuteFunctions, i: number): Promise<Output
 		outputs.push(await withFile.call(this, json, url, `genmagic-image-${index + 1}`, download));
 	}
 	return outputs;
+}
+
+const REMOVE_BACKGROUND_MODEL = 'recraft/remove-background';
+
+async function removeBackground(this: IExecuteFunctions, i: number): Promise<Output> {
+	const field = this.getNodeParameter('imageField', i, '');
+	const url = this.getNodeParameter('imageUrl', i, '');
+	const image = await imageInput.call(this, i, field, url, 'image');
+	if (!image) {
+		throw new NodeOperationError(this.getNode(), 'An image (binary field or URL) is required', {
+			itemIndex: i,
+		});
+	}
+
+	const { body: result, headers } = await genMagicRequest.call(
+		this,
+		'POST',
+		'/api/v1/images/generations',
+		{
+			body: { model: REMOVE_BACKGROUND_MODEL, image },
+			itemIndex: i,
+		},
+	);
+	const data = (result as { data?: unknown } | null)?.data;
+	const images = (Array.isArray(data) ? data : []) as Array<{ url?: string; b64_json?: string }>;
+	const first = images[0];
+	if (!first) {
+		throw new NodeApiError(this.getNode(), result as JsonObject, {
+			message: 'GenMagic returned no image',
+			itemIndex: i,
+		});
+	}
+
+	const outputUrl =
+		first.url ?? (first.b64_json ? `data:image/webp;base64,${first.b64_json}` : undefined);
+	const json: IDataObject = {
+		url: outputUrl && !outputUrl.startsWith('data:') ? outputUrl : null,
+		model: REMOVE_BACKGROUND_MODEL,
+		...metering(headers),
+	};
+	return withFile.call(this, json, outputUrl, 'genmagic-cutout', wantsFile.call(this, i));
 }
 
 async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output> {

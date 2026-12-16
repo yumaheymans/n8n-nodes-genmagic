@@ -2,7 +2,7 @@
 
 This is an n8n community node. It lets you use [GenMagic](https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) in your n8n workflows.
 
-GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft and more), video (Veo, Seedance, Wan, Hailuo, Runway and more), speech, music and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
+GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft background removal and more), video (Veo, Seedance, HappyWan, Wan, Hailuo, HeyGen, Runway and more), speech, music (Lyria) and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/n8n-community-license/community-license/) workflow automation platform.
 
@@ -26,6 +26,7 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Resource | Operation | What it does |
 | --- | --- | --- |
 | Image | Generate | Generate an image from a prompt, edit a reference image, or follow several references together, such as a layout and two characters (from binary fields, URLs, or both). Choose the size, up to 4 images per run, or steer the model toward a logo. |
+| Image | Remove Background | Remove the background from a product photo or portrait (from a binary field or HTTPS URL) and return a transparent WebP cutout with no prompt required (`recraft/remove-background`). |
 | Video | Generate | Generate a video clip from a prompt with any text-to-video model, open it on an image of yours, or keep characters, products and props consistent with reference images. Set the aspect ratio, length, resolution and sound. The node waits for the render (up to a limit you set) and returns the clip. |
 | Video | Get | Get a video job by ID, with the clip once it is ready. Use it after Generate with Wait for Completion turned off, for example after a Wait node. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
@@ -48,6 +49,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 
 - **Model**: each generating operation has a model dropdown that lists GenMagic's live catalog, newest first, with each model's price. New models appear on their own. Choose **Auto** to let GenMagic pick a well-priced default, or set a model ID with an expression (Model > Get Many lists every ID).
 - **Video**: rendering takes from a few seconds to a few minutes. With **Wait for Completion** on (the default), the node waits up to **Max Wait Time** and returns the clip. If the clip is still rendering by then, or if you turn waiting off, the node returns the job ID, and **Video > Get** fetches the clip later. A video is billed once, when it completes, and a failed render is never billed.
+- **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
 - **Editing an image**: add the **Reference Images (Binary Fields)** option and name the input field that holds the image, for example `data`, then describe the change in the prompt.
 - **Several references in one image**: list them comma-separated in **Reference Images (Binary Fields)** and **Reference Image URLs** (fields first, then URLs, up to 16), and say in the prompt which is which, in that order: "image 1 is the layout, image 2 and image 3 are the two characters". Models that read several pictures, such as Nano Banana and Qwen Image, follow them all.
 - **Animating an image**: on Video > Generate, add **Opening Image** (a binary field or a URL) and the clip opens on that image; the prompt describes the motion. For a spoken line, pick a video model with sound and put the words in quotes.

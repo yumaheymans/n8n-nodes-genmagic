@@ -3,6 +3,7 @@ import type { INodeProperties } from 'n8n-workflow';
 import { fileFields, modelFields } from './shared';
 
 const show = { resource: ['image'], operation: ['generate'] };
+const removeBg = { resource: ['image'], operation: ['removeBackground'] };
 
 export const imageOperations: INodeProperties[] = [
 	{
@@ -17,6 +18,12 @@ export const imageOperations: INodeProperties[] = [
 				value: 'generate',
 				description: 'Generate an image from a prompt, or edit a reference image',
 				action: 'Generate an image',
+			},
+			{
+				name: 'Remove Background',
+				value: 'removeBackground',
+				description: 'Remove the background from an image and return a transparent cutout',
+				action: 'Remove background from an image',
 			},
 		],
 		default: 'generate',
@@ -98,4 +105,24 @@ export const imageFields: INodeProperties[] = [
 		],
 	},
 	...fileFields(show, { optional: true }),
+	{
+		displayName: 'Image (Binary Field)',
+		name: 'imageField',
+		type: 'string',
+		default: 'data',
+		placeholder: 'e.g. data',
+		description:
+			'The input binary field holding the image (PNG, JPEG or WebP, up to 10 MB). Leave empty to use Image URL below.',
+		displayOptions: { show: removeBg },
+	},
+	{
+		displayName: 'Image URL',
+		name: 'imageUrl',
+		type: 'string',
+		default: '',
+		placeholder: 'https://example.com/product.jpg',
+		description: 'An HTTPS image URL to cut out, used when Image (Binary Field) is empty',
+		displayOptions: { show: removeBg },
+	},
+	...fileFields(removeBg, { optional: true }),
 ];

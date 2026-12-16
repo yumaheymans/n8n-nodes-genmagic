@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.20 (2026-12-16)
+
+- New **Image > Remove Background** operation: pass a binary field or HTTPS image URL and get back a transparent WebP cutout via `recraft/remove-background` with no prompt required.
+- Added `remove background`, `HappyWan`, and `HeyGen` to the nodes-panel search aliases and updated package keywords and README.
+
 ## 0.1.19 (2026-12-14)
 
 - The credential's test request names the node (`X-GenMagic-Client: n8n-node/<version>`), like every other request the node sends, so a key saved in n8n is told apart from one used in someone's own code.

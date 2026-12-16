@@ -595,3 +595,58 @@ test('image: a file in GenMagic\'s media store is downloaded as binary', async (
 	assert.equal(items[0].json.url, blob);
 	assert.equal(items[0].json.file_error, undefined);
 });
+
+test('image removeBackground: sends binary field as data URL with recraft/remove-background and no prompt', async () => {
+	const cutout = 'https://axrsv1b9sa2ny4qv.public.blob.vercel-storage.com/creations/u1/cutout.webp';
+	const { ctx, calls, downloads } = context({
+		params: {
+			resource: 'image',
+			operation: 'removeBackground',
+			imageField: 'photo',
+			imageUrl: '',
+			downloadFile: true,
+			binaryPropertyName: 'cutout',
+		},
+		binary: { photo: { data: Buffer.from('RAWJPG').toString('base64'), mimeType: 'image/jpeg' } },
+		api: [{ body: { created: 1, data: [{ url: cutout }] }, headers: { 'x-cost-cents': '1.5', 'x-credits-remaining': '48.5' } }],
+		media: { [cutout]: { type: 'image/webp', data: 'CUTOUTWEBP' } },
+	});
+	const items = await run(ctx);
+	assert.equal(calls[0].method, 'POST');
+	assert.equal(calls[0].url, 'https://genmagic.co/api/v1/images/generations');
+	assert.deepEqual(calls[0].body, {
+		model: 'recraft/remove-background',
+		image: `data:image/jpeg;base64,${Buffer.from('RAWJPG').toString('base64')}`,
+	});
+	assert.deepEqual(downloads, [cutout]);
+	assert.equal(items[0].json.model, 'recraft/remove-background');
+	assert.equal(items[0].json.url, cutout);
+	assert.equal(items[0].json.cost_usd, 0.015);
+	assert.equal(items[0].binary.cutout.mimeType, 'image/webp');
+});
+
+test('image removeBackground: accepts an HTTPS image URL when binary field is empty and rejects missing input', async () => {
+	const cutout = 'https://axrsv1b9sa2ny4qv.public.blob.vercel-storage.com/creations/u1/cutout2.webp';
+	const { ctx, calls } = context({
+		params: {
+			resource: 'image',
+			operation: 'removeBackground',
+			imageField: '',
+			imageUrl: 'https://example.com/shoe.jpg',
+			downloadFile: false,
+		},
+		api: [{ body: { created: 1, data: [{ url: cutout }] }, headers: { 'x-cost-cents': '1.5', 'x-credits-remaining': '47' } }],
+	});
+	const items = await run(ctx);
+	assert.deepEqual(calls[0].body, {
+		model: 'recraft/remove-background',
+		image: 'https://example.com/shoe.jpg',
+	});
+	assert.equal(items[0].json.url, cutout);
+	assert.equal(items[0].binary, undefined);
+
+	const empty = context({
+		params: { resource: 'image', operation: 'removeBackground', imageField: '', imageUrl: '' },
+	});
+	await assert.rejects(() => run(empty.ctx), NodeOperationError);
+});
