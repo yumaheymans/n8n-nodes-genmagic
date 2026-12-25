@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.21 (2026-12-25)
+
+- New **For Your Own Customer** fields on every operation that makes something. **Customer ID** says which of your customers a result is for, so GenMagic keeps what each one cost you and can hold each to a monthly limit you set. **Maximum Cost (Cents)** has a request refused, uncharged, when its price is above it.
+
 ## 0.1.20 (2026-12-16)
 
 - New **Image > Remove Background** operation: pass a binary field or HTTPS image URL and get back a transparent WebP cutout via `recraft/remove-background` with no prompt required.

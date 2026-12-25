@@ -650,3 +650,23 @@ test('image removeBackground: accepts an HTTPS image URL when binary field is em
 	});
 	await assert.rejects(() => run(empty.ctx), NodeOperationError);
 });
+
+test('every operation that makes something names the customer it is for and the most it may cost', async () => {
+	const forCustomer = { customer: ' shop-42 ', maxCostCents: 40 };
+	const runs = [
+		[{ resource: 'image', operation: 'generate', prompt: 'x', downloadFile: false }, { body: { data: [{ url: MEDIA }] } }],
+		[{ resource: 'image', operation: 'removeBackground', imageField: '', imageUrl: 'https://example.com/p.png', downloadFile: false }, { body: { data: [{ url: MEDIA }] } }],
+		[{ resource: 'video', operation: 'generate', prompt: 'x', waitForCompletion: false }, { statusCode: 202, body: { id: 'v1', status: 'queued' } }],
+		[{ resource: 'audio', operation: 'generateSpeech', input: 'x', binaryPropertyName: 'data' }, { headers: { 'content-type': 'audio/mpeg' }, body: Buffer.from('a') }],
+		[{ resource: 'audio', operation: 'generateMusic', prompt: 'x', binaryPropertyName: 'data' }, { headers: { 'content-type': 'audio/mpeg' }, body: Buffer.from('a') }],
+		[{ resource: 'text', operation: 'generate', prompt: 'x' }, { body: { text: 'y' } }],
+	];
+	for (const [params, answer] of runs) {
+		for (const [given, want] of [[forCustomer, { customer: 'shop-42', max_cost_cents: 40 }], [{ customer: 42 }, { customer: '42' }], [{ customer: ' ', maxCostCents: 0 }, {}]]) {
+			const { ctx, calls } = context({ params: { ...params, forCustomer: given }, api: [answer] });
+			await run(ctx);
+			const { customer, max_cost_cents } = calls[0].body;
+			assert.deepEqual(JSON.parse(JSON.stringify({ customer, max_cost_cents })), want, `${params.resource} ${params.operation}`);
+		}
+	}
+});

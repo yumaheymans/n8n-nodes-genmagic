@@ -50,6 +50,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 - **Model**: each generating operation has a model dropdown that lists GenMagic's live catalog, newest first, with each model's price. New models appear on their own. Choose **Auto** to let GenMagic pick a well-priced default, or set a model ID with an expression (Model > Get Many lists every ID).
 - **Video**: rendering takes from a few seconds to a few minutes. With **Wait for Completion** on (the default), the node waits up to **Max Wait Time** and returns the clip. If the clip is still rendering by then, or if you turn waiting off, the node returns the job ID, and **Video > Get** fetches the clip later. A video is billed once, when it completes, and a failed render is never billed.
 - **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
+- **Working for customers of your own**: under **For Your Own Customer**, send your own ID for the customer a result is for. GenMagic keeps what each one cost you under *Your customers* in your account, where each can have a monthly limit. **Maximum Cost (Cents)** has a dearer request refused, uncharged.
 - **Editing an image**: add the **Reference Images (Binary Fields)** option and name the input field that holds the image, for example `data`, then describe the change in the prompt.
 - **Several references in one image**: list them comma-separated in **Reference Images (Binary Fields)** and **Reference Image URLs** (fields first, then URLs, up to 16), and say in the prompt which is which, in that order: "image 1 is the layout, image 2 and image 3 are the two characters". Models that read several pictures, such as Nano Banana and Qwen Image, follow them all.
 - **Animating an image**: on Video > Generate, add **Opening Image** (a binary field or a URL) and the clip opens on that image; the prompt describes the motion. For a spoken line, pick a video model with sound and put the words in quotes.
@@ -96,6 +97,14 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.1.21
+
+**For Your Own Customer** on every operation that makes something: a customer ID, so GenMagic keeps what each of your customers cost you, and a maximum cost.
+
+### 0.1.20
+
+**Image > Remove Background**.
 
 ### 0.1.19
 

@@ -12,6 +12,7 @@ import { accountOperations } from './descriptions/AccountDescription';
 import { audioFields, audioOperations } from './descriptions/AudioDescription';
 import { imageFields, imageOperations } from './descriptions/ImageDescription';
 import { modelFields, modelOperations } from './descriptions/ModelDescription';
+import { customerFields } from './descriptions/shared';
 import { textFields, textOperations } from './descriptions/TextDescription';
 import { videoFields, videoOperations } from './descriptions/VideoDescription';
 import {
@@ -140,6 +141,7 @@ export class GenMagic implements INodeType {
 			...textFields,
 			...videoOperations,
 			...videoFields,
+			...customerFields,
 		],
 	};
 
@@ -319,9 +321,19 @@ async function referenceImages(
 	];
 }
 
+/** The customer of the user's own that a result is for, and the most it may cost, as the API names them. */
+function forCustomer(this: IExecuteFunctions, i: number): IDataObject {
+	const { customer, maxCostCents } = this.getNodeParameter('forCustomer', i, {}) as IDataObject;
+	const id = typeof customer === 'number' ? String(customer) : typeof customer === 'string' ? customer.trim() : '';
+	return {
+		...(id ? { customer: id } : {}),
+		...(typeof maxCostCents === 'number' && maxCostCents > 0 ? { max_cost_cents: maxCostCents } : {}),
+	};
+}
+
 async function generateImage(this: IExecuteFunctions, i: number): Promise<Output[]> {
 	const options = this.getNodeParameter('options', i, {}) as IDataObject;
-	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt') };
+	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt'), ...forCustomer.call(this, i) };
 	const model = chosenModel.call(this, i, 'imageModel');
 	if (model) body.model = model;
 	if (options.size) body.size = options.size;
@@ -384,7 +396,7 @@ async function removeBackground(this: IExecuteFunctions, i: number): Promise<Out
 		'POST',
 		'/api/v1/images/generations',
 		{
-			body: { model: REMOVE_BACKGROUND_MODEL, image },
+			body: { model: REMOVE_BACKGROUND_MODEL, image, ...forCustomer.call(this, i) },
 			itemIndex: i,
 		},
 	);
@@ -410,7 +422,7 @@ async function removeBackground(this: IExecuteFunctions, i: number): Promise<Out
 
 async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output> {
 	const options = this.getNodeParameter('options', i, {}) as IDataObject;
-	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt') };
+	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt'), ...forCustomer.call(this, i) };
 	const model = chosenModel.call(this, i, 'videoModel');
 	if (model) body.model = model;
 	if (options.aspect_ratio) body.aspect_ratio = options.aspect_ratio;
@@ -550,6 +562,7 @@ async function generateAudio(
 		body = { prompt: prompt.call(this, i, 'prompt', 'A prompt') };
 	}
 	if (model) body.model = model;
+	Object.assign(body, forCustomer.call(this, i));
 
 	const { body: audio, headers } = await genMagicRequest.call(
 		this,
@@ -582,7 +595,7 @@ async function generateAudio(
 
 async function generateText(this: IExecuteFunctions, i: number): Promise<Output> {
 	const options = this.getNodeParameter('options', i, {}) as IDataObject;
-	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt') };
+	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt'), ...forCustomer.call(this, i) };
 	const model = chosenModel.call(this, i, 'textModel');
 	if (model) body.model = model;
 	if (typeof options.type === 'string' && options.type !== 'text') body.type = options.type;

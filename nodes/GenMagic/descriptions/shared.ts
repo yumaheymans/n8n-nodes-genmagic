@@ -36,6 +36,42 @@ export function modelFields(
 	];
 }
 
+/** Whom the result is for, when the workflow serves the user's own customers, and the most it may cost. */
+export const customerFields: INodeProperties[] = [
+	{
+		displayName: 'For Your Own Customer',
+		name: 'forCustomer',
+		type: 'collection',
+		placeholder: 'Add customer or limit',
+		default: {},
+		displayOptions: {
+			show: {
+				resource: ['image', 'video', 'audio', 'text'],
+				operation: ['generate', 'removeBackground', 'generateMusic', 'generateSpeech'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Customer ID',
+				name: 'customer',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. shop-42',
+				description:
+					'Your own ID for the customer this is made for. GenMagic then keeps what each one cost you, under Your Customers in your GenMagic account, where you can also set a monthly limit for each.',
+			},
+			{
+				displayName: 'Maximum Cost (Cents)',
+				name: 'maxCostCents',
+				type: 'number',
+				typeOptions: { minValue: 0, numberPrecision: 2 },
+				default: 100,
+				description: 'A request whose price is above this is refused and not charged',
+			},
+		],
+	},
+];
+
 /** Whether to add the generated file to the item as binary data, and where. */
 export function fileFields(
 	show: { resource: string[]; operation: string[] },
