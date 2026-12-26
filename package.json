@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-genmagic",
-	"version": "0.1.21",
-	"description": "n8n community node for GenMagic: generate or remove backgrounds from images, and make video, music, speech and text with 450+ AI models (Veo, Seedance, HappyWan, Wan, FLUX, GPT Image, Nano Banana, Lyria) through one API key and one pay-as-you-go balance.",
+	"version": "0.2.0",
+	"description": "n8n community node for GenMagic: generate or batch up to 100 videos and images, remove backgrounds, and make music, speech and text with 450+ AI models (Veo, Seedance, HappyWan, Wan, FLUX, GPT Image, Nano Banana, Lyria) through one API key and one pay-as-you-go balance.",
 	"license": "MIT",
 	"homepage": "https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms",
 	"keywords": [

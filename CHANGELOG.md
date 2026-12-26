@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-26)
+
+- Added the **Batch** resource (`Create`, `Get`, `Get Many`, `Cancel`) backed by `POST /api/v1/batches`, `GET /api/v1/batches/{id}`, `GET /api/v1/batches`, and `POST /api/v1/batches/{id}/cancel`.
+- Submit 1 to 12 videos or images in one node call on pay-as-you-go (up to 100 on any monthly plan), with `Estimate Only` dry-run pricing, `Maximum Total Cost (Cents)` spend guards, optional `Webhook URL`, and optional `Wait for Completion` polling.
+
 ## 0.1.21 (2026-12-25)
 
 - New **For Your Own Customer** fields on every operation that makes something. **Customer ID** says which of your customers a result is for, so GenMagic keeps what each one cost you and can hold each to a monthly limit you set. **Maximum Cost (Cents)** has a request refused, uncharged, when its price is above it.

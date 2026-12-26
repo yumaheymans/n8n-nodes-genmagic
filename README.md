@@ -31,6 +31,10 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Video | Get | Get a video job by ID, with the clip once it is ready. Use it after Generate with Wait for Completion turned off, for example after a Wait node. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
 | Audio | Generate Music | Generate an original music track from a description of its genre, mood, instruments and tempo. |
+| Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images on pay-as-you-go (up to 100 on any monthly plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
+| Batch | Get | Get a batch by ID with progress counts, total cost, and every finished clip or image URL with its `custom_id`. |
+| Batch | Get Many | List recent batches, newest first. |
+| Batch | Cancel | Stop remaining queued items in a batch (items already rendering finish normally). |
 | Text | Generate | Write text, code, an SVG or a complete web page with any text model, with optional extra instructions. |
 | Model | Get Many | List the models GenMagic offers, with their capabilities and prices. Filter by category, capability or name. |
 | Model | Get | Get one model's capabilities, prices, supported video lengths and resolutions, and voices. |
@@ -50,6 +54,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 - **Model**: each generating operation has a model dropdown that lists GenMagic's live catalog, newest first, with each model's price. New models appear on their own. Choose **Auto** to let GenMagic pick a well-priced default, or set a model ID with an expression (Model > Get Many lists every ID).
 - **Video**: rendering takes from a few seconds to a few minutes. With **Wait for Completion** on (the default), the node waits up to **Max Wait Time** and returns the clip. If the clip is still rendering by then, or if you turn waiting off, the node returns the job ID, and **Video > Get** fetches the clip later. A video is billed once, when it completes, and a failed render is never billed.
 - **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
+- **Batch video and image pipelines**: choose **Batch > Create**, pass a JSON array of 1 to 12 items (up to 100 on any monthly plan) from Google Sheets, Airtable, or Shopify, turn **Estimate Only** on first to check total cost and balance coverage, or set **Maximum Total Cost (Cents)** and **Webhook URL** to run the whole batch server-side without looping inside n8n. Full batch API docs: [genmagic.co/batch-video-api](https://genmagic.co/batch-video-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Working for customers of your own**: under **For Your Own Customer**, send your own ID for the customer a result is for. GenMagic keeps what each one cost you under *Your customers* in your account, where each can have a monthly limit. **Maximum Cost (Cents)** has a dearer request refused, uncharged.
 - **Editing an image**: add the **Reference Images (Binary Fields)** option and name the input field that holds the image, for example `data`, then describe the change in the prompt.
 - **Several references in one image**: list them comma-separated in **Reference Images (Binary Fields)** and **Reference Image URLs** (fields first, then URLs, up to 16), and say in the prompt which is which, in that order: "image 1 is the layout, image 2 and image 3 are the two characters". Models that read several pictures, such as Nano Banana and Qwen Image, follow them all.
@@ -97,6 +102,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.2.0
+
+**Batch** resource (`Create`, `Get`, `Get Many`, `Cancel`) for multi-item video and image pipelines (up to 12 items on pay-as-you-go, 100 on any monthly plan) with dry-run estimates, spend caps, and webhooks.
 
 ### 0.1.21
 

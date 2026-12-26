@@ -10,6 +10,7 @@ import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8
 
 import { accountOperations } from './descriptions/AccountDescription';
 import { audioFields, audioOperations } from './descriptions/AudioDescription';
+import { batchFields, batchOperations } from './descriptions/BatchDescription';
 import { imageFields, imageOperations } from './descriptions/ImageDescription';
 import { modelFields, modelOperations } from './descriptions/ModelDescription';
 import { customerFields } from './descriptions/shared';
@@ -29,6 +30,8 @@ import { downloadFile, fileName, genMagicRequest, header, metering, mimeType } f
 
 /** How often a video job is checked while the node waits for it. */
 const VIDEO_POLL_MS = 8_000;
+/** How often a batch job is checked while the node waits for it. */
+const BATCH_POLL_MS = 15_000;
 /** Reference images are sent inline, so they are capped like GenMagic's own studio caps them. */
 const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
 
@@ -123,6 +126,7 @@ export class GenMagic implements INodeType {
 				options: [
 					{ name: 'Account', value: 'account' },
 					{ name: 'Audio', value: 'audio' },
+					{ name: 'Batch', value: 'batch' },
 					{ name: 'Image', value: 'image' },
 					{ name: 'Model', value: 'model' },
 					{ name: 'Text', value: 'text' },
@@ -133,6 +137,8 @@ export class GenMagic implements INodeType {
 			...accountOperations,
 			...audioOperations,
 			...audioFields,
+			...batchOperations,
+			...batchFields,
 			...imageOperations,
 			...imageFields,
 			...modelOperations,
@@ -187,6 +193,14 @@ export class GenMagic implements INodeType {
 					outputs = [await getModel.call(this, i)];
 				} else if (resource === 'account' && operation === 'getBalance') {
 					outputs = [await getBalance.call(this, i)];
+				} else if (resource === 'batch' && operation === 'create') {
+					outputs = [await createBatch.call(this, i)];
+				} else if (resource === 'batch' && operation === 'get') {
+					outputs = [await getBatch.call(this, i)];
+				} else if (resource === 'batch' && operation === 'getAll') {
+					outputs = await getBatches.call(this, i);
+				} else if (resource === 'batch' && operation === 'cancel') {
+					outputs = [await cancelBatch.call(this, i)];
 				} else {
 					throw new NodeOperationError(
 						this.getNode(),
@@ -658,5 +672,148 @@ async function getModel(this: IExecuteFunctions, i: number): Promise<Output> {
 		timeout: 30_000,
 		itemIndex: i,
 	});
+	return { json: body as IDataObject };
+}
+
+function parseBatchItems(this: IExecuteFunctions, i: number): IDataObject[] {
+	const raw = this.getNodeParameter('itemsJson', i);
+	let parsed: unknown = raw;
+	if (typeof raw === 'string') {
+		const trimmed = raw.trim();
+		if (!trimmed) {
+			throw new NodeOperationError(this.getNode(), 'Items (JSON) is required', { itemIndex: i });
+		}
+		try {
+			parsed = JSON.parse(trimmed);
+		} catch (error) {
+			throw new NodeOperationError(
+				this.getNode(),
+				`Items (JSON) must be valid JSON: ${(error as Error).message}`,
+				{ itemIndex: i },
+			);
+		}
+	}
+	if (!Array.isArray(parsed) || parsed.length === 0) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Items (JSON) must be a non-empty JSON array of item objects',
+			{ itemIndex: i },
+		);
+	}
+	return parsed as IDataObject[];
+}
+
+function isBatchTerminal(status: unknown): boolean {
+	return (
+		status === 'completed' ||
+		status === 'cancelled' ||
+		status === 'waiting_for_credit' ||
+		status === 'waiting_for_account'
+	);
+}
+
+async function createBatch(this: IExecuteFunctions, i: number): Promise<Output> {
+	const batchType = this.getNodeParameter('batchType', i, 'video') as 'video' | 'image';
+	const items = parseBatchItems.call(this, i);
+	const modelParam = batchType === 'video' ? 'batchVideoModel' : 'batchImageModel';
+	const selectedModel = String(this.getNodeParameter(modelParam, i, AUTO_MODEL) ?? '').trim();
+	const estimateOnly = this.getNodeParameter('estimateOnly', i, false) as boolean;
+	const options = this.getNodeParameter('options', i, {}) as IDataObject;
+
+	const body: IDataObject = {
+		type: batchType,
+		items,
+	};
+	if (selectedModel && selectedModel !== AUTO_MODEL) body.model = selectedModel;
+	if (estimateOnly) body.estimate_only = true;
+	if (typeof options.name === 'string' && options.name.trim()) body.name = options.name.trim();
+	if (typeof options.style === 'string' && options.style.trim()) body.style = options.style.trim();
+	if (typeof options.aspect_ratio === 'string' && options.aspect_ratio) {
+		body.aspect_ratio = options.aspect_ratio;
+	}
+	if (batchType === 'video') {
+		if (typeof options.duration === 'number') body.duration = options.duration;
+		if (typeof options.generate_audio === 'boolean') body.generate_audio = options.generate_audio;
+		if (typeof options.resolution === 'string' && options.resolution.trim()) {
+			body.resolution = options.resolution.trim();
+		}
+		if (typeof options.picture_model === 'string' && options.picture_model.trim()) {
+			body.picture_model = options.picture_model.trim();
+		}
+	}
+	if (typeof options.max_total_cents === 'number' && options.max_total_cents > 0) {
+		body.max_total_cents = options.max_total_cents;
+	}
+	if (typeof options.webhook_url === 'string' && options.webhook_url.trim()) {
+		body.webhook_url = options.webhook_url.trim();
+	}
+
+	const { body: created } = await genMagicRequest.call(this, 'POST', '/api/v1/batches', {
+		body,
+		timeout: 60_000,
+		itemIndex: i,
+	});
+	const batch = created as IDataObject;
+	if (estimateOnly || !(this.getNodeParameter('waitForCompletion', i, false) as boolean)) {
+		return { json: batch };
+	}
+
+	const id = String(batch.id ?? '').trim();
+	if (!id || isBatchTerminal(batch.status)) return { json: batch };
+
+	const maxWaitMs = (this.getNodeParameter('maxWaitTime', i, 900) as number) * 1000;
+	const deadline = Date.now() + maxWaitMs;
+	let current = batch;
+	while (!isBatchTerminal(current.status) && Date.now() < deadline) {
+		await sleep(Math.min(BATCH_POLL_MS, Math.max(0, deadline - Date.now())));
+		const poll = await genMagicRequest.call(
+			this,
+			'GET',
+			`/api/v1/batches/${encodeURIComponent(id)}`,
+			{ timeout: 60_000, itemIndex: i },
+		);
+		current = poll.body as IDataObject;
+	}
+	if (!isBatchTerminal(current.status)) {
+		return {
+			json: {
+				...current,
+				message: `Still processing after ${Math.round(maxWaitMs / 1000)} seconds. Fetch it later with Batch > Get and this ID.`,
+			},
+		};
+	}
+	return { json: current };
+}
+
+async function getBatch(this: IExecuteFunctions, i: number): Promise<Output> {
+	const id = prompt.call(this, i, 'batchId', 'A batch ID');
+	const { body } = await genMagicRequest.call(
+		this,
+		'GET',
+		`/api/v1/batches/${encodeURIComponent(id)}`,
+		{ timeout: 60_000, itemIndex: i },
+	);
+	return { json: body as IDataObject };
+}
+
+async function getBatches(this: IExecuteFunctions, i: number): Promise<Output[]> {
+	const limit = this.getNodeParameter('limit', i, 20) as number;
+	const { body } = await genMagicRequest.call(this, 'GET', '/api/v1/batches', {
+		qs: { limit },
+		timeout: 30_000,
+		itemIndex: i,
+	});
+	const data = (body as { data?: unknown } | null)?.data;
+	return ((Array.isArray(data) ? data : []) as IDataObject[]).map((json) => ({ json }));
+}
+
+async function cancelBatch(this: IExecuteFunctions, i: number): Promise<Output> {
+	const id = prompt.call(this, i, 'batchId', 'A batch ID');
+	const { body } = await genMagicRequest.call(
+		this,
+		'POST',
+		`/api/v1/batches/${encodeURIComponent(id)}/cancel`,
+		{ timeout: 30_000, itemIndex: i },
+	);
 	return { json: body as IDataObject };
 }

@@ -394,10 +394,12 @@ for (const [label, params, endpoint, modelParameter] of [
 test('models per operation: every version 2 model parameter is distinct, and version 1 keeps model', () => {
 	const props = new GenMagic().description.properties.filter((p) => p.displayName === 'Model Name or ID');
 	const v2 = props.filter((p) => p.displayOptions.show['@version'].includes(2)).map((p) => p.name);
-	const v1 = props.filter((p) => p.displayOptions.show['@version'].includes(1)).map((p) => p.name);
-	assert.deepEqual([...v2].sort(), ['imageModel', 'musicModel', 'speechModel', 'textModel', 'videoModel']);
-	assert.deepEqual(new Set(v1), new Set(['model']));
-	assert.equal(v1.length, 5);
+	const v1Legacy = props
+		.filter((p) => p.displayOptions.show['@version'].includes(1) && !p.displayOptions.show.resource.includes('batch'))
+		.map((p) => p.name);
+	assert.deepEqual([...v2].sort(), ['batchImageModel', 'batchVideoModel', 'imageModel', 'musicModel', 'speechModel', 'textModel', 'videoModel']);
+	assert.deepEqual(new Set(v1Legacy), new Set(['model']));
+	assert.equal(v1Legacy.length, 5);
 	assert.deepEqual(new GenMagic().description.version, [1, 2]);
 });
 
@@ -669,4 +671,102 @@ test('every operation that makes something names the customer it is for and the 
 			assert.deepEqual(JSON.parse(JSON.stringify({ customer, max_cost_cents })), want, `${params.resource} ${params.operation}`);
 		}
 	}
+});
+
+test('batch create: prices a batch with estimateOnly without starting items, and validates items JSON', async () => {
+	const itemsJson = JSON.stringify([
+		{ custom_id: 'sku-1', prompt: 'Slow orbit around ceramic mug', image: 'https://example.com/mug.jpg' },
+		{ custom_id: 'sku-2', prompt: 'Soft steam rising from tea tin', image: 'https://example.com/tin.jpg' },
+	]);
+	const { ctx, calls } = context({
+		params: {
+			resource: 'batch',
+			operation: 'create',
+			batchType: 'video',
+			itemsJson,
+			batchVideoModel: 'alibaba/wan-3.0',
+			estimateOnly: true,
+			options: { aspect_ratio: '9:16', duration: 5, resolution: '720p', generate_audio: true, max_total_cents: 200, style: 'Clean studio light' },
+		},
+		api: [{ body: { object: 'batch.estimate', type: 'video', model: 'alibaba/wan-3.0', items: 2, max_items: 12, estimated_total_cents: 90, balance_cents: 500, covered: true } }],
+	});
+	const out = await run(ctx);
+	assert.equal(calls[0].method, 'POST');
+	assert.equal(calls[0].url, 'https://genmagic.co/api/v1/batches');
+	assert.deepEqual(calls[0].body, {
+		type: 'video',
+		items: JSON.parse(itemsJson),
+		model: 'alibaba/wan-3.0',
+		estimate_only: true,
+		style: 'Clean studio light',
+		aspect_ratio: '9:16',
+		duration: 5,
+		generate_audio: true,
+		resolution: '720p',
+		max_total_cents: 200,
+	});
+	assert.equal(out[0].json.estimated_total_cents, 90);
+	assert.equal(out[0].json.covered, true);
+
+	const bad = context({
+		params: { resource: 'batch', operation: 'create', batchType: 'video', itemsJson: 'not-json' },
+	});
+	await assert.rejects(() => run(bad.ctx), NodeOperationError);
+
+	const empty = context({
+		params: { resource: 'batch', operation: 'create', batchType: 'video', itemsJson: '[]' },
+	});
+	await assert.rejects(() => run(empty.ctx), NodeOperationError);
+});
+
+test('batch create, get, getAll, and cancel talk to /api/v1/batches', async () => {
+	const created = context({
+		params: {
+			resource: 'batch',
+			operation: 'create',
+			batchType: 'image',
+			itemsJson: [{ custom_id: 'card-1', prompt: 'Minimalist bottle on stone' }],
+			batchImageModel: 'black-forest-labs/flux-3-1-image',
+			estimateOnly: false,
+			waitForCompletion: false,
+			options: { name: 'Q1 Packshots', webhook_url: 'https://hooks.example.com/batch' },
+		},
+		api: [{ statusCode: 202, body: { id: 'b-123', object: 'batch', status: 'in_progress', estimated_total_cents: 3.38 } }],
+	});
+	const cOut = await run(created.ctx);
+	assert.equal(created.calls[0].url, 'https://genmagic.co/api/v1/batches');
+	assert.deepEqual(created.calls[0].body, {
+		type: 'image',
+		items: [{ custom_id: 'card-1', prompt: 'Minimalist bottle on stone' }],
+		model: 'black-forest-labs/flux-3-1-image',
+		name: 'Q1 Packshots',
+		webhook_url: 'https://hooks.example.com/batch',
+	});
+	assert.equal(cOut[0].json.id, 'b-123');
+
+	const got = context({
+		params: { resource: 'batch', operation: 'get', batchId: 'b-123' },
+		api: [{ body: { id: 'b-123', status: 'completed', items: [{ custom_id: 'card-1', url: MEDIA }] } }],
+	});
+	const gOut = await run(got.ctx);
+	assert.equal(got.calls[0].method, 'GET');
+	assert.equal(got.calls[0].url, 'https://genmagic.co/api/v1/batches/b-123');
+	assert.equal(gOut[0].json.status, 'completed');
+
+	const listed = context({
+		params: { resource: 'batch', operation: 'getAll', limit: 10 },
+		api: [{ body: { object: 'list', data: [{ id: 'b-123', status: 'completed' }, { id: 'b-122', status: 'in_progress' }] } }],
+	});
+	const lOut = await run(listed.ctx);
+	assert.equal(listed.calls[0].qs.limit, 10);
+	assert.equal(lOut.length, 2);
+
+	const cancelled = context({
+		params: { resource: 'batch', operation: 'cancel', batchId: 'b-123' },
+		api: [{ body: { id: 'b-123', status: 'cancelled' } }],
+	});
+	const xOut = await run(cancelled.ctx);
+	assert.equal(cancelled.calls[0].method, 'POST');
+	assert.equal(cancelled.calls[0].url, 'https://genmagic.co/api/v1/batches/b-123/cancel');
+	assert.equal(xOut[0].json.status, 'cancelled');
 });
