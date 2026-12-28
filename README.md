@@ -27,8 +27,10 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | --- | --- | --- |
 | Image | Generate | Generate an image from a prompt, edit a reference image, or follow several references together, such as a layout and two characters (from binary fields, URLs, or both). Choose the size, up to 4 images per run, or steer the model toward a logo. |
 | Image | Remove Background | Remove the background from a product photo or portrait (from a binary field or HTTPS URL) and return a transparent WebP cutout with no prompt required (`recraft/remove-background`). |
+| Video | Create Storyboard | Turn an idea or script (plus up to 3 reference images) into 4, 6, or 8 consistent-character scene frames and a ready-to-run `batch` payload for `Batch > Create`. |
 | Video | Generate | Generate a video clip from a prompt with any text-to-video model, open it on an image of yours, or keep characters, products and props consistent with reference images. Set the aspect ratio, length, resolution and sound. The node waits for the render (up to a limit you set) and returns the clip. |
 | Video | Get | Get a video job by ID, with the clip once it is ready. Use it after Generate with Wait for Completion turned off, for example after a Wait node. |
+| Video | Join Clips | Stitch a completed video batch or list of clip IDs/URLs into one finished MP4 for free, with optional voiceover or music audio track mixing. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
 | Audio | Generate Music | Generate an original music track from a description of its genre, mood, instruments and tempo. |
 | Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images on pay-as-you-go (up to 100 on any monthly plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
@@ -38,6 +40,7 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Text | Generate | Write text, code, an SVG or a complete web page with any text model, with optional extra instructions. |
 | Model | Get Many | List the models GenMagic offers, with their capabilities and prices. Filter by category, capability or name. |
 | Model | Get | Get one model's capabilities, prices, supported video lengths and resolutions, and voices. |
+| Account | Estimate Cost | Get an upfront per-call and multi-run cost quote for any video, image, audio, or text model ($0 spent), including live balance coverage, affordable calls, and signed funding links. |
 | Account | Get Balance | Get the credit balance and total spend of your API key. |
 
 Every generation returns the file as binary data (ready for nodes that upload, post or email files), its hosted URL, the model used, what the generation cost (`cost_usd`) and your remaining balance (`balance_usd`). Files are downloaded only from GenMagic's own hosts.

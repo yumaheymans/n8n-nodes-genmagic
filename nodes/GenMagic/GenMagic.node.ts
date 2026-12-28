@@ -8,7 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError, sleep } from 'n8n-workflow';
 
-import { accountOperations } from './descriptions/AccountDescription';
+import { accountFields, accountOperations } from './descriptions/AccountDescription';
 import { audioFields, audioOperations } from './descriptions/AudioDescription';
 import { batchFields, batchOperations } from './descriptions/BatchDescription';
 import { imageFields, imageOperations } from './descriptions/ImageDescription';
@@ -135,6 +135,7 @@ export class GenMagic implements INodeType {
 				default: 'image',
 			},
 			...accountOperations,
+			...accountFields,
 			...audioOperations,
 			...audioFields,
 			...batchOperations,
@@ -181,6 +182,10 @@ export class GenMagic implements INodeType {
 					outputs = [await generateVideo.call(this, i)];
 				} else if (resource === 'video' && operation === 'get') {
 					outputs = [await getVideo.call(this, i)];
+				} else if (resource === 'video' && operation === 'createStoryboard') {
+					outputs = [await createStoryboard.call(this, i)];
+				} else if (resource === 'video' && operation === 'join') {
+					outputs = [await joinVideos.call(this, i)];
 				} else if (resource === 'audio' && operation === 'generateSpeech') {
 					outputs = [await generateAudio.call(this, i, 'speech')];
 				} else if (resource === 'audio' && operation === 'generateMusic') {
@@ -193,6 +198,8 @@ export class GenMagic implements INodeType {
 					outputs = [await getModel.call(this, i)];
 				} else if (resource === 'account' && operation === 'getBalance') {
 					outputs = [await getBalance.call(this, i)];
+				} else if (resource === 'account' && operation === 'estimateCost') {
+					outputs = [await estimateCost.call(this, i)];
 				} else if (resource === 'batch' && operation === 'create') {
 					outputs = [await createBatch.call(this, i)];
 				} else if (resource === 'batch' && operation === 'get') {
@@ -662,6 +669,117 @@ async function getBalance(this: IExecuteFunctions, i: number): Promise<Output> {
 		itemIndex: i,
 	});
 	return { json: body as IDataObject };
+}
+
+async function estimateCost(this: IExecuteFunctions, i: number): Promise<Output> {
+	const model = prompt.call(this, i, 'estimateModel', 'A model ID');
+	const options = this.getNodeParameter('estimateOptions', i, {}) as IDataObject;
+	const body: IDataObject = { model };
+	if (typeof options.count === 'number' && options.count > 0) body.count = Math.floor(options.count);
+	if (typeof options.duration === 'number' && options.duration > 0) body.duration = Math.round(options.duration);
+	if (typeof options.resolution === 'string' && options.resolution.trim()) body.resolution = options.resolution.trim();
+	if (typeof options.size === 'string' && options.size.trim()) body.size = options.size.trim();
+	if (typeof options.generate_audio === 'boolean') body.generate_audio = options.generate_audio;
+	if (typeof options.max_cost_cents === 'number' && options.max_cost_cents > 0) {
+		body.max_cost_cents = options.max_cost_cents;
+	}
+	const { body: result } = await genMagicRequest.call(this, 'POST', '/api/v1/estimate', {
+		body,
+		timeout: 30_000,
+		itemIndex: i,
+	});
+	return { json: result as IDataObject };
+}
+
+async function createStoryboard(this: IExecuteFunctions, i: number): Promise<Output> {
+	const story = prompt.call(this, i, 'storyboardPrompt', 'A story or script');
+	const options = this.getNodeParameter('storyboardOptions', i, {}) as IDataObject;
+	const body: IDataObject = { prompt: story, ...forCustomer.call(this, i) };
+	const images = listOf(options.imageUrls);
+	if (images.length) body.images = images;
+	if (typeof options.subject === 'string' && options.subject) body.subject = options.subject;
+	if (typeof options.kind === 'string' && options.kind.trim()) body.kind = options.kind.trim();
+	if (typeof options.scenes === 'number' && options.scenes > 0) body.scenes = options.scenes;
+	if (typeof options.aspect_ratio === 'string' && options.aspect_ratio) body.aspect_ratio = options.aspect_ratio;
+	if (typeof options.video_model === 'string' && options.video_model.trim()) {
+		body.video_model = options.video_model.trim();
+	}
+	if (typeof options.duration === 'number' && options.duration > 0) body.duration = Math.round(options.duration);
+	if (typeof options.resolution === 'string' && options.resolution.trim()) {
+		body.resolution = options.resolution.trim();
+	}
+	const { body: result, headers } = await genMagicRequest.call(this, 'POST', '/api/v1/storyboards', {
+		body,
+		timeout: 180_000,
+		itemIndex: i,
+	});
+	return { json: { ...(result as IDataObject), ...metering(headers) } };
+}
+
+async function joinVideos(this: IExecuteFunctions, i: number): Promise<Output> {
+	const source = this.getNodeParameter('joinSource', i, 'batch') as 'batch' | 'videos';
+	const options = this.getNodeParameter('joinOptions', i, {}) as IDataObject;
+	const body: IDataObject = { ...forCustomer.call(this, i) };
+	if (source === 'batch') {
+		body.batch = prompt.call(this, i, 'joinBatchId', 'A batch ID');
+	} else {
+		const videos = listOf(this.getNodeParameter('joinVideos', i, ''));
+		if (!videos.length) {
+			throw new NodeOperationError(this.getNode(), 'At least one clip ID or URL is required', { itemIndex: i });
+		}
+		body.videos = videos;
+	}
+	if (typeof options.audio_url === 'string' && options.audio_url.trim()) body.audio_url = options.audio_url.trim();
+	if (typeof options.audio_volume === 'number') body.audio_volume = options.audio_volume;
+	if (typeof options.clip_volume === 'number') body.clip_volume = options.clip_volume;
+	if (typeof options.webhook_url === 'string' && options.webhook_url.trim()) body.webhook_url = options.webhook_url.trim();
+
+	const { body: created } = await genMagicRequest.call(this, 'POST', '/api/v1/videos/join', {
+		body,
+		timeout: 60_000,
+		itemIndex: i,
+	});
+	const job = created as IDataObject;
+	const id = typeof job.id === 'string' ? job.id : '';
+	if (!id) {
+		throw new NodeApiError(this.getNode(), job as JsonObject, {
+			message: 'GenMagic did not return a join job ID',
+			itemIndex: i,
+		});
+	}
+	if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean)) {
+		return { json: job };
+	}
+
+	const maxWaitMs = Math.max(10, this.getNodeParameter('maxWaitTime', i, 600) as number) * 1000;
+	const deadline = Date.now() + maxWaitMs;
+	let current: IDataObject = job;
+	let headers: IDataObject = {};
+	while (current.status !== 'completed' && current.status !== 'failed' && Date.now() < deadline) {
+		await sleep(Math.min(VIDEO_POLL_MS, Math.max(0, deadline - Date.now())));
+		({ body: current, headers } = (await genMagicRequest.call(
+			this,
+			'GET',
+			`/api/v1/videos/${encodeURIComponent(id)}`,
+			{ timeout: 60_000, itemIndex: i },
+		)) as { body: IDataObject; headers: IDataObject });
+	}
+	if (current.status === 'failed') {
+		throw new NodeOperationError(this.getNode(), 'Could not join the clips', {
+			description: String(current.error ?? 'Joining failed'),
+			itemIndex: i,
+		});
+	}
+	if (current.status !== 'completed') {
+		return {
+			json: {
+				...current,
+				id,
+				message: `Still joining after ${Math.round(maxWaitMs / 1000)} seconds. Fetch it later with Video > Get and this ID.`,
+			},
+		};
+	}
+	return await videoOutput.call(this, i, current, headers);
 }
 
 async function getModel(this: IExecuteFunctions, i: number): Promise<Output> {

@@ -770,3 +770,63 @@ test('batch create, get, getAll, and cancel talk to /api/v1/batches', async () =
 	assert.equal(cancelled.calls[0].url, 'https://genmagic.co/api/v1/batches/b-123/cancel');
 	assert.equal(xOut[0].json.status, 'cancelled');
 });
+
+test('account estimateCost, video createStoryboard, and video join call their API endpoints', async () => {
+	const est = context({
+		params: {
+			resource: 'account',
+			operation: 'estimateCost',
+			estimateModel: 'google/veo-3.1-lite',
+			estimateOptions: { count: 6, duration: 5, resolution: '720p', generate_audio: true },
+		},
+		api: [{ body: { object: 'cost.estimate', model: 'google/veo-3.1-lite', count: 6, total_cents: 225, covered: true } }],
+	});
+	const estOut = await run(est.ctx);
+	assert.equal(est.calls[0].method, 'POST');
+	assert.equal(est.calls[0].url, 'https://genmagic.co/api/v1/estimate');
+	assert.deepEqual(est.calls[0].body, {
+		model: 'google/veo-3.1-lite',
+		count: 6,
+		duration: 5,
+		resolution: '720p',
+		generate_audio: true,
+	});
+	assert.equal(estOut[0].json.total_cents, 225);
+
+	const sb = context({
+		params: {
+			resource: 'video',
+			operation: 'createStoryboard',
+			storyboardPrompt: 'A barista pours latte art in 6 shots',
+			storyboardOptions: { scenes: 6, aspect_ratio: '9:16', video_model: 'google/veo-3.1-lite', imageUrls: 'https://x/a.png' },
+		},
+		api: [{ body: { id: 'sb_1', object: 'storyboard', scenes: [{ id: 1 }], batch: { type: 'video', items: [{ prompt: 'p' }] } } }],
+	});
+	const sbOut = await run(sb.ctx);
+	assert.equal(sb.calls[0].method, 'POST');
+	assert.equal(sb.calls[0].url, 'https://genmagic.co/api/v1/storyboards');
+	assert.equal(sb.calls[0].body.aspect_ratio, '9:16');
+	assert.deepEqual(sb.calls[0].body.images, ['https://x/a.png']);
+	assert.equal(sbOut[0].json.id, 'sb_1');
+
+	const joined = context({
+		params: {
+			resource: 'video',
+			operation: 'join',
+			joinSource: 'batch',
+			joinBatchId: 'b-123',
+			joinOptions: { audio_url: 'https://x/voice.mp3', clip_volume: 0.25 },
+			waitForCompletion: false,
+		},
+		api: [{ statusCode: 202, body: { id: 'join_1', object: 'video.generation', status: 'processing', clips: 6, cost_cents: 0 } }],
+	});
+	const jOut = await run(joined.ctx);
+	assert.equal(joined.calls[0].method, 'POST');
+	assert.equal(joined.calls[0].url, 'https://genmagic.co/api/v1/videos/join');
+	assert.deepEqual(joined.calls[0].body, {
+		batch: 'b-123',
+		audio_url: 'https://x/voice.mp3',
+		clip_volume: 0.25,
+	});
+	assert.equal(jOut[0].json.id, 'join_1');
+});
