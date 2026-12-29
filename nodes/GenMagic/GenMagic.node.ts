@@ -83,6 +83,7 @@ const GENMAGIC_CODEX: NonNullable<INodeTypeDescription['codex']> = {
 		'AI image generator',
 		'image generation',
 		'image editing',
+		'video editing',
 		'remove background',
 		'AI video generator',
 		'video generation',
@@ -196,6 +197,8 @@ export class GenMagic implements INodeType {
 					outputs = [await createShort.call(this, i)];
 				} else if (resource === 'video' && operation === 'createStoryboard') {
 					outputs = [await createStoryboard.call(this, i)];
+				} else if (resource === 'video' && operation === 'edit') {
+					outputs = [await editVideo.call(this, i)];
 				} else if (resource === 'video' && operation === 'join') {
 					outputs = [await joinVideos.call(this, i)];
 				} else if (resource === 'audio' && operation === 'generateSpeech') {
@@ -503,21 +506,7 @@ async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output
 	}
 
 	const maxWaitMs = Math.max(10, this.getNodeParameter('maxWaitTime', i, 600) as number) * 1000;
-	const deadline = Date.now() + maxWaitMs;
-	let current: IDataObject = job;
-	let headers: IDataObject = {};
-	while (current.status !== 'completed' && current.status !== 'failed' && Date.now() < deadline) {
-		await sleep(Math.min(VIDEO_POLL_MS, Math.max(0, deadline - Date.now())));
-		({ body: current, headers } = (await genMagicRequest.call(
-			this,
-			'GET',
-			`/api/v1/videos/${encodeURIComponent(id)}`,
-			{
-				timeout: 60_000,
-				itemIndex: i,
-			},
-		)) as { body: IDataObject; headers: IDataObject });
-	}
+	const { job: current, headers } = await waitForVideo.call(this, i, id, job, maxWaitMs);
 
 	if (current.status === 'failed') {
 		throw new NodeOperationError(this.getNode(), 'The video could not be generated', {
@@ -714,7 +703,7 @@ async function createShort(this: IExecuteFunctions, i: number): Promise<Output> 
 		prompt: prompt.call(this, i, 'shortPrompt', 'An idea or a script'),
 		...forCustomer.call(this, i),
 	};
-	for (const name of ['aspect_ratio', 'language', 'music', 'video_model', 'voice', 'webhook_url']) {
+	for (const name of ['aspect_ratio', 'language', 'music', 'resolution', 'video_model', 'voice', 'webhook_url']) {
 		const value = options[name];
 		if (typeof value === 'string' && value.trim()) body[name] = value.trim();
 	}
@@ -813,6 +802,89 @@ async function createStoryboard(this: IExecuteFunctions, i: number): Promise<Out
 	return { json: { ...(result as IDataObject), ...metering(headers) } };
 }
 
+/** A finished video changed by a sentence, and by pictures of the person, product or clothes to put into it. */
+async function editVideo(this: IExecuteFunctions, i: number): Promise<Output> {
+	const options = this.getNodeParameter('editOptions', i, {}) as IDataObject;
+	const body: IDataObject = {
+		video: prompt.call(this, i, 'editVideoUrl', 'The address of a video'),
+		prompt: prompt.call(this, i, 'editPrompt', 'What to change'),
+		...forCustomer.call(this, i),
+	};
+	const pictures = [
+		...(await Promise.all(
+			listOf(options.pictureFields).map(
+				async (field) => (await imageInput.call(this, i, field, '', 'picture')) as string,
+			),
+		)),
+		...listOf(options.pictureUrls),
+	];
+	if (pictures.length) body.references = pictures;
+	// Without a model GenMagic runs the editor that follows pictures when there are any, else the one that follows words.
+	if (typeof options.model === 'string' && options.model.trim()) body.model = options.model.trim();
+	if (typeof options.duration === 'number' && options.duration > 0) body.duration = Math.round(options.duration);
+
+	const { body: created } = await genMagicRequest.call(this, 'POST', '/api/v1/videos', {
+		body,
+		// GenMagic fetches a video of up to 100 MB before it answers.
+		timeout: 120_000,
+		itemIndex: i,
+	});
+	const job = created as IDataObject;
+	const id = typeof job.id === 'string' ? job.id : '';
+	if (!id) {
+		throw new NodeApiError(this.getNode(), job as JsonObject, {
+			message: 'GenMagic did not return a video job ID',
+			itemIndex: i,
+		});
+	}
+	if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean)) {
+		return { json: { id, status: job.status ?? 'queued', model: job.model } };
+	}
+
+	const maxWaitMs = Math.max(10, this.getNodeParameter('maxWaitTime', i, 900) as number) * 1000;
+	const { job: current, headers } = await waitForVideo.call(this, i, id, job, maxWaitMs);
+	if (current.status === 'failed') {
+		throw new NodeOperationError(this.getNode(), 'The video could not be changed', {
+			description: `${String(current.error ?? 'The edit failed')}. Nothing was billed for it.`,
+			itemIndex: i,
+		});
+	}
+	if (current.status !== 'completed') {
+		return {
+			json: {
+				id,
+				status: current.status ?? 'processing',
+				model: current.model ?? job.model,
+				message: `Still working after ${Math.round(maxWaitMs / 1000)} seconds. Fetch it later with Video > Get and this ID; it is billed once, when it completes.`,
+			},
+		};
+	}
+	return await videoOutput.call(this, i, current, headers);
+}
+
+/** Read a video job until it is finished or the wait is over. */
+async function waitForVideo(
+	this: IExecuteFunctions,
+	i: number,
+	id: string,
+	started: IDataObject,
+	maxWaitMs: number,
+): Promise<{ job: IDataObject; headers: IDataObject }> {
+	const deadline = Date.now() + maxWaitMs;
+	let job = started;
+	let headers: IDataObject = {};
+	while (job.status !== 'completed' && job.status !== 'failed' && Date.now() < deadline) {
+		await sleep(Math.min(VIDEO_POLL_MS, Math.max(0, deadline - Date.now())));
+		({ body: job, headers } = (await genMagicRequest.call(
+			this,
+			'GET',
+			`/api/v1/videos/${encodeURIComponent(id)}`,
+			{ timeout: 60_000, itemIndex: i },
+		)) as { body: IDataObject; headers: IDataObject });
+	}
+	return { job, headers };
+}
+
 async function joinVideos(this: IExecuteFunctions, i: number): Promise<Output> {
 	const source = this.getNodeParameter('joinSource', i, 'batch') as 'batch' | 'videos';
 	const options = this.getNodeParameter('joinOptions', i, {}) as IDataObject;
@@ -849,18 +921,7 @@ async function joinVideos(this: IExecuteFunctions, i: number): Promise<Output> {
 	}
 
 	const maxWaitMs = Math.max(10, this.getNodeParameter('maxWaitTime', i, 600) as number) * 1000;
-	const deadline = Date.now() + maxWaitMs;
-	let current: IDataObject = job;
-	let headers: IDataObject = {};
-	while (current.status !== 'completed' && current.status !== 'failed' && Date.now() < deadline) {
-		await sleep(Math.min(VIDEO_POLL_MS, Math.max(0, deadline - Date.now())));
-		({ body: current, headers } = (await genMagicRequest.call(
-			this,
-			'GET',
-			`/api/v1/videos/${encodeURIComponent(id)}`,
-			{ timeout: 60_000, itemIndex: i },
-		)) as { body: IDataObject; headers: IDataObject });
-	}
+	const { job: current, headers } = await waitForVideo.call(this, i, id, job, maxWaitMs);
 	if (current.status === 'failed') {
 		throw new NodeOperationError(this.getNode(), 'Could not join the clips', {
 			description: String(current.error ?? 'Joining failed'),

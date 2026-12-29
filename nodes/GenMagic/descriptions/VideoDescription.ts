@@ -4,6 +4,7 @@ import { fileFields, modelFields } from './shared';
 
 const createShort = { resource: ['video'], operation: ['createShort'] };
 const createStoryboard = { resource: ['video'], operation: ['createStoryboard'] };
+const edit = { resource: ['video'], operation: ['edit'] };
 const generate = { resource: ['video'], operation: ['generate'] };
 const get = { resource: ['video'], operation: ['get'] };
 const join = { resource: ['video'], operation: ['join'] };
@@ -21,6 +22,13 @@ export const videoOperations: INodeProperties[] = [
 				value: 'createStoryboard',
 				description: 'Turn an idea or script into 4, 6, or 8 consistent-character scene frames and a ready batch payload',
 				action: 'Create a video storyboard',
+			},
+			{
+				name: 'Edit',
+				value: 'edit',
+				description:
+					'Change a finished video with one sentence, or put another person, product or outfit from your pictures into it',
+				action: 'Edit a video',
 			},
 			{
 				name: 'Generate',
@@ -198,11 +206,98 @@ export const videoFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The ID returned by Video > Generate, Video > Make a Finished Short or Video > Join Clips',
+		description: 'The ID returned by Video > Generate, Video > Edit, Video > Make a Finished Short or Video > Join Clips',
 		displayOptions: { show: get },
 	},
 	...fileFields(generate, { optional: true, extraShow: { waitForCompletion: [true] } }),
 	...fileFields(get, { optional: true }),
+	{
+		displayName: 'Video URL',
+		name: 'editVideoUrl',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'https://example.com/ad.mp4',
+		description:
+			'The video to change: the URL returned by another GenMagic step, or a public link to a video of your own (MP4, MOV or WebM, up to 30 seconds and 100 MB). Use only videos you have the rights to.',
+		displayOptions: { show: edit },
+	},
+	{
+		displayName: 'What to Change',
+		name: 'editPrompt',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		required: true,
+		default: '',
+		placeholder: 'e.g. Replace the woman with the man in the picture. He says the same words.',
+		description: 'One change in plain words. Everything you do not name stays as it is.',
+		displayOptions: { show: edit },
+	},
+	{
+		displayName: 'Options',
+		name: 'editOptions',
+		type: 'collection',
+		placeholder: 'Add option',
+		default: {},
+		displayOptions: { show: edit },
+		options: [
+			{
+				displayName: 'Duration (Seconds)',
+				name: 'duration',
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: 30 },
+				default: 10,
+				description:
+					"The video's own length. Leave it out for a video from a link, which GenMagic measures. The result is as long as the original, and a video clearly longer than this is refused and not billed.",
+			},
+			{
+				displayName: 'Model ID',
+				name: 'model',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. meta/muse-video-2-edit',
+				description:
+					'Leave empty and GenMagic uses the editor that follows pictures when you add some, and otherwise the best one for a change in words',
+			},
+			{
+				displayName: 'Picture URLs',
+				name: 'pictureUrls',
+				type: 'string',
+				default: '',
+				placeholder: 'https://example.com/presenter.png, https://example.com/product.png',
+				description:
+					'Comma-separated URLs of pictures of the person, product or clothes to put into the video, up to 9 with the binary fields. Say in the change which picture is what.',
+			},
+			{
+				displayName: 'Pictures (Binary Fields)',
+				name: 'pictureFields',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. data',
+				description: 'Comma-separated binary fields with those pictures',
+			},
+		],
+	},
+	{
+		displayName: 'Wait for Completion',
+		name: 'waitForCompletion',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to wait until the changed video is ready. Otherwise the node returns the job ID right away and Video > Get fetches the video later.',
+		displayOptions: { show: edit },
+	},
+	{
+		displayName: 'Max Wait Time (Seconds)',
+		name: 'maxWaitTime',
+		type: 'number',
+		typeOptions: { minValue: 10 },
+		default: 900,
+		description:
+			'How long to wait. Most changes take two to five minutes. If it is not ready by then, the node returns the job ID for Video > Get.',
+		displayOptions: { show: { ...edit, waitForCompletion: [true] } },
+	},
+	...fileFields(edit, { optional: true, extraShow: { waitForCompletion: [true] } }),
 	{
 		displayName: 'Story or Script',
 		name: 'storyboardPrompt',
@@ -435,7 +530,7 @@ export const videoFields: INodeProperties[] = [
 				displayName: 'Duration (Seconds)',
 				name: 'duration',
 				type: 'number',
-				typeOptions: { minValue: 15, maxValue: 90 },
+				typeOptions: { minValue: 10, maxValue: 90 },
 				default: 30,
 				description:
 					'About how long the video lasts when the script is written for you. A script of your own lasts as long as it takes to read, up to 100 seconds.',
@@ -477,6 +572,18 @@ export const videoFields: INodeProperties[] = [
 				],
 				default: '',
 				description: 'The music under the narrator',
+			},
+			{
+				displayName: 'Resolution',
+				name: 'resolution',
+				type: 'options',
+				options: [
+					{ name: '480p (Costs Less)', value: '480p' },
+					{ name: '720p', value: '720p' },
+				],
+				default: '720p',
+				description:
+					'What the scenes are filmed at. The finished file has the same size either way, with equally sharp captions.',
 			},
 			{
 				displayName: 'Video Model ID',

@@ -831,6 +831,56 @@ test('account estimateCost, video createStoryboard, and video join call their AP
 	assert.equal(jOut[0].json.id, 'join_1');
 });
 
+test('video edit: the link, the change and the pictures in one request, waited for, and the file returned', async () => {
+	const file = 'https://genmagic.co/m/new-ad.mp4';
+	const { ctx, calls } = context({
+		params: {
+			resource: 'video',
+			operation: 'edit',
+			editVideoUrl: ' https://shop.example/ad.mp4 ',
+			editPrompt: 'Replace the woman with the man in the picture. He says the same words.',
+			editOptions: { pictureFields: 'face', pictureUrls: 'https://shop.example/mug.png', duration: 6 },
+			forCustomer: { customer: 'shop-42', maxCostCents: 150 },
+			downloadFile: false,
+		},
+		binary: { face: { mimeType: 'image/png', data: Buffer.from('png').toString('base64') } },
+		api: [
+			{ statusCode: 202, body: { id: 'vid_e', status: 'queued', model: 'bytedance/seedance-2.6-flash-edit' } },
+			{ body: { id: 'vid_e', status: 'completed', model: 'bytedance/seedance-2.6-flash-edit', url: file } },
+		],
+	});
+	const out = await run(ctx);
+	assert.equal(calls[0].method, 'POST');
+	assert.equal(calls[0].url, 'https://genmagic.co/api/v1/videos');
+	assert.deepEqual(calls[0].body, {
+		video: 'https://shop.example/ad.mp4',
+		prompt: 'Replace the woman with the man in the picture. He says the same words.',
+		customer: 'shop-42',
+		max_cost_cents: 150,
+		references: [`data:image/png;base64,${Buffer.from('png').toString('base64')}`, 'https://shop.example/mug.png'],
+		duration: 6,
+	});
+	assert.equal(calls[1].url, 'https://genmagic.co/api/v1/videos/vid_e');
+	assert.equal(out[0].json.url, file);
+});
+
+test('video edit: words alone name no model, not waiting returns the ID, and a failed edit stops with its reason', async () => {
+	const words = { resource: 'video', operation: 'edit', editVideoUrl: 'https://genmagic.co/m/a.mp4', editPrompt: 'Make it snow' };
+	const queued = context({
+		params: { ...words, waitForCompletion: false },
+		api: [{ statusCode: 202, body: { id: 'vid_w', status: 'queued', model: 'meta/muse-video-2-edit' } }],
+	});
+	const out = await run(queued.ctx);
+	assert.deepEqual(queued.calls[0].body, { video: 'https://genmagic.co/m/a.mp4', prompt: 'Make it snow' });
+	assert.deepEqual(out[0].json, { id: 'vid_w', status: 'queued', model: 'meta/muse-video-2-edit' });
+
+	const failed = context({
+		params: words,
+		api: [{ statusCode: 202, body: { id: 'vid_f', status: 'failed', error: 'The model could not follow it' } }],
+	});
+	await assert.rejects(run(failed.ctx), (e) => /could not be changed/.test(e.message) && /Nothing was billed/.test(e.description));
+});
+
 const SHORT_ID = 'own-vid-1798546807-short-7010a845-5d1b-42e4-8f9e-311bc004ad07';
 
 test('video createShort: one request, waits, and returns the file with its title and script', async (t) => {
@@ -840,7 +890,7 @@ test('video createShort: one request, waits, and returns the file with its title
 			resource: 'video',
 			operation: 'createShort',
 			shortPrompt: ' Why octopuses have three hearts ',
-			shortOptions: { duration: 15, captions: false, music: 'none', voice: '', language: 'Spanish', imageUrls: 'https://x/a.png, https://x/b.png' },
+			shortOptions: { duration: 15, captions: false, resolution: '480p', music: 'none', voice: '', language: 'Spanish', imageUrls: 'https://x/a.png, https://x/b.png' },
 			forCustomer: { customer: 'shop-42', maxCostCents: 120 },
 		},
 		api: [
@@ -867,6 +917,7 @@ test('video createShort: one request, waits, and returns the file with its title
 		max_cost_cents: 120,
 		language: 'Spanish',
 		music: 'none',
+		resolution: '480p',
 		duration: 15,
 		captions: false,
 		images: ['https://x/a.png', 'https://x/b.png'],

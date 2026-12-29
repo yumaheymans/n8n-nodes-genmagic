@@ -28,10 +28,11 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Image | Generate | Generate an image from a prompt, edit a reference image, or follow several references together, such as a layout and two characters (from binary fields, URLs, or both). Choose the size, up to 4 images per run, or steer the model toward a logo. |
 | Image | Remove Background | Remove the background from a product photo or portrait (from a binary field or HTTPS URL) and return a transparent WebP cutout with no prompt required (`recraft/remove-background`). |
 | Video | Create Storyboard | Turn an idea or script (plus up to 3 reference images) into 4, 6, or 8 consistent-character scene frames and a ready-to-run `batch` payload for `Batch > Create`. |
+| Video | Edit | Change a finished video with one sentence ("make it snow", "she says 'See you tomorrow' instead"), or put another person, product or outfit from your pictures into it. Takes a GenMagic clip or a public link to a video of your own, up to 30 seconds. The rest of the video stays as it is. |
 | Video | Generate | Generate a video clip from a prompt with any text-to-video model, open it on an image of yours, or keep characters, products and props consistent with reference images. Set the aspect ratio, length, resolution and sound. The node waits for the render (up to a limit you set) and returns the clip. |
 | Video | Get | Get a video job by ID, with the clip once it is ready. Use it after Generate with Wait for Completion turned off, for example after a Wait node. |
 | Video | Join Clips | Stitch a completed video batch or list of clip IDs/URLs into one finished MP4 for free, with optional voiceover or music audio track mixing. |
-| Video | Make a Finished Short | Turn an idea or a finished script into one narrated video with filmed scenes, a narrator, captions and music. Choose 15 to 90 seconds, the shape, the language, the voice and the music, and add up to 4 pictures that have to be recognised. Returns the MP4 with its title and script, ready to post. |
+| Video | Make a Finished Short | Turn an idea or a finished script into one narrated video with filmed scenes, a narrator, captions and music. Choose 10 to 90 seconds, the shape, the language, the voice and the music, and add up to 4 pictures that have to be recognised. Returns the MP4 with its title and script, ready to post. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
 | Audio | Generate Music | Generate an original music track from a description of its genre, mood, instruments and tempo. |
 | Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images on pay-as-you-go (up to 100 on any monthly plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
@@ -58,6 +59,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 - **Model**: each generating operation has a model dropdown that lists GenMagic's live catalog, newest first, with each model's price. New models appear on their own. Choose **Auto** to let GenMagic pick a well-priced default, or set a model ID with an expression (Model > Get Many lists every ID).
 - **Video**: rendering takes from a few seconds to a few minutes. With **Wait for Completion** on (the default), the node waits up to **Max Wait Time** and returns the clip. If the clip is still rendering by then, or if you turn waiting off, the node returns the job ID, and **Video > Get** fetches the clip later. A video is billed once, when it completes, and a failed render is never billed.
 - **A finished short from one idea**: choose **Video > Make a Finished Short** and write the idea, or paste your script, which is read word for word. The node waits, usually one to three minutes, and returns the video with its title and script, ready for a YouTube, TikTok or Google Drive node. **Maximum Cost (Cents)** under **For Your Own Customer** refuses a dearer one before anything is filmed. Prices per length and model: [genmagic.co/shorts-api](https://genmagic.co/shorts-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
+- **The same ad with another presenter or product**: choose **Video > Edit**, give the link to your ad, add pictures under **Options**, and write one change: "Replace the woman with the man in the picture. He says the same words." Run it over a sheet of presenters or products and each row returns its own version of the ad. Examples and prices: [genmagic.co/replace-person-in-video](https://genmagic.co/replace-person-in-video?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
 - **Batch video and image pipelines**: choose **Batch > Create**, pass a JSON array of 1 to 12 items (up to 100 on any monthly plan) from Google Sheets, Airtable, or Shopify, turn **Estimate Only** on first to check total cost and balance coverage, or set **Maximum Total Cost (Cents)** and **Webhook URL** to run the whole batch server-side without looping inside n8n. Full batch API docs: [genmagic.co/batch-video-api](https://genmagic.co/batch-video-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Working for customers of your own**: under **For Your Own Customer**, send your own ID for the customer a result is for. GenMagic keeps what each one cost you under *Your customers* in your account, where each can have a monthly limit. **Maximum Cost (Cents)** has a dearer request refused, uncharged.
@@ -107,6 +109,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.5.0
+
+**Video > Edit**: change a finished video with one sentence, or put another person, product or outfit from your pictures into it.
 
 ### 0.4.0
 

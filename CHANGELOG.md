@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (2026-12-29)
+
+- New **Video > Edit** operation: change a finished video with one sentence, or put another person, product or outfit from your pictures into it. It takes a GenMagic clip or a public link to a video of your own (up to 30 seconds), waits until the new version is ready, or returns its ID for **Video > Get**.
+- **For Your Own Customer** (customer ID, maximum cost) also covers it.
+- **Video > Make a Finished Short** has a **Resolution** option (480p costs less) and starts at 10 seconds, so a first short fits a new account's free credit.
+
 ## 0.4.0 (2026-12-29)
 
 - New **Video > Make a Finished Short** operation: an idea or a finished script in, one narrated video out, with filmed scenes, a narrator, captions and music, as one MP4 with its title and script. Set the length (15 to 90 seconds), shape, language, voice, music and pictures to follow. It waits until the video is ready, or returns its ID for **Video > Get**.
