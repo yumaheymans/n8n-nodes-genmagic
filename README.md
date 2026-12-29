@@ -2,7 +2,7 @@
 
 This is an n8n community node. It lets you use [GenMagic](https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) in your n8n workflows.
 
-GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft background removal and more), video (Veo, Seedance, HappyWan, Wan, Hailuo, HeyGen, Runway and more), speech, music (Lyria) and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
+GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft background removal and more), video (Veo, Seedance, Kling, HappyWan, Wan, Hailuo, HeyGen, Runway and more), speech, music (Lyria) and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/n8n-community-license/community-license/) workflow automation platform.
 
@@ -109,6 +109,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.5.2
+
+A search for "Kling" or "shorts" in the nodes panel finds GenMagic: Kling 4.0 and Kling 4.5 Preview are in the model list, and **Video > Make a Finished Short** makes a whole short.
 
 ### 0.5.1
 

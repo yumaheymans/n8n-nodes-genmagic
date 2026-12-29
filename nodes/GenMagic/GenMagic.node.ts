@@ -87,12 +87,14 @@ const GENMAGIC_CODEX: NonNullable<INodeTypeDescription['codex']> = {
 		'remove background',
 		'AI video generator',
 		'video generation',
+		'shorts',
 		'logo',
 		'LLM',
 		'Veo',
 		'Wan',
 		'HappyWan',
 		'Seedance',
+		'Kling',
 		'Hailuo',
 		'HeyGen',
 		'Runway',
@@ -114,7 +116,7 @@ export class GenMagic implements INodeType {
 		version: [1, 2],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Generate or remove backgrounds from images, and make video, music, speech and text with 450+ AI models (Veo, Seedance, HappyWan, Wan, Nano Banana, FLUX, GPT Image) through one GenMagic API key',
+			'Generate or remove backgrounds from images, and make video, music, speech and text with 450+ AI models (Veo, Seedance, Kling, HappyWan, Wan, Nano Banana, FLUX, GPT Image) through one GenMagic API key',
 		codex: GENMAGIC_CODEX,
 		defaults: {
 			name: 'GenMagic',

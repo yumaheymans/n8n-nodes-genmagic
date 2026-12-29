@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-29)
+
+- A search for "Kling" or "shorts" in the nodes panel finds GenMagic. Kling 4.0 and Kling 4.5 Preview joined the model list on December 22, and the finished short came with 0.4.0.
+
 ## 0.5.1 (2026-12-29)
 
 - **Duration** opens at 4 seconds, a length the model behind **Auto** makes. It opened at 5, which that model does not.
