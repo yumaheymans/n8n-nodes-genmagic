@@ -47,7 +47,7 @@ export const customerFields: INodeProperties[] = [
 		displayOptions: {
 			show: {
 				resource: ['image', 'video', 'audio', 'text'],
-				operation: ['generate', 'removeBackground', 'generateMusic', 'generateSpeech'],
+				operation: ['generate', 'createShort', 'removeBackground', 'generateMusic', 'generateSpeech'],
 			},
 		},
 		options: [

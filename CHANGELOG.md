@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-29)
+
+- New **Video > Make a Finished Short** operation: an idea or a finished script in, one narrated video out, with filmed scenes, a narrator, captions and music, as one MP4 with its title and script. Set the length (15 to 90 seconds), shape, language, voice, music and pictures to follow. It waits until the video is ready, or returns its ID for **Video > Get**.
+- **For Your Own Customer** (customer ID, maximum cost) also covers it.
+- **Video > Get** returns the title and the script of a short with the file.
+- The credential note, the README and the low-balance hint say that top-up credit is valid for 12 months.
+
 ## 0.2.0 (2026-12-26)
 
 - Added the **Batch** resource (`Create`, `Get`, `Get Many`, `Cancel`) backed by `POST /api/v1/batches`, `GET /api/v1/batches/{id}`, `GET /api/v1/batches`, and `POST /api/v1/batches/{id}/cancel`.

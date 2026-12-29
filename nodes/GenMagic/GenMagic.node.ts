@@ -26,7 +26,17 @@ import {
 } from './models';
 import type { ModelParameter } from './descriptions/shared';
 import { addPlanHint } from './planHint';
-import { downloadFile, fileName, genMagicRequest, header, metering, mimeType } from './transport';
+import {
+	anchor,
+	downloadFile,
+	fileName,
+	genMagicRequest,
+	header,
+	metering,
+	mimeType,
+	PRICING_URL,
+	SETTINGS_URL,
+} from './transport';
 
 /** How often a video job is checked while the node waits for it. */
 const VIDEO_POLL_MS = 8_000;
@@ -182,6 +192,8 @@ export class GenMagic implements INodeType {
 					outputs = [await generateVideo.call(this, i)];
 				} else if (resource === 'video' && operation === 'get') {
 					outputs = [await getVideo.call(this, i)];
+				} else if (resource === 'video' && operation === 'createShort') {
+					outputs = [await createShort.call(this, i)];
 				} else if (resource === 'video' && operation === 'createStoryboard') {
 					outputs = [await createStoryboard.call(this, i)];
 				} else if (resource === 'video' && operation === 'join') {
@@ -555,6 +567,10 @@ async function videoOutput(
 		status: job.status,
 		model: job.model,
 		url: url ?? null,
+		// A finished short comes with the words for its post.
+		...(typeof job.script === 'string'
+			? { title: job.title ?? null, script: job.script, language: job.language ?? null, duration: job.duration ?? null }
+			: {}),
 		...(cents !== undefined ? { cost_usd: Math.round(cents * 10_000) / 1_000_000 } : {}),
 		...metering(headers),
 	};
@@ -689,6 +705,87 @@ async function estimateCost(this: IExecuteFunctions, i: number): Promise<Output>
 		itemIndex: i,
 	});
 	return { json: result as IDataObject };
+}
+
+/** One finished narrated video from an idea or a script (POST /api/v1/shorts), with its title and script beside the file. */
+async function createShort(this: IExecuteFunctions, i: number): Promise<Output> {
+	const options = this.getNodeParameter('shortOptions', i, {}) as IDataObject;
+	const body: IDataObject = {
+		prompt: prompt.call(this, i, 'shortPrompt', 'An idea or a script'),
+		...forCustomer.call(this, i),
+	};
+	for (const name of ['aspect_ratio', 'language', 'music', 'video_model', 'voice', 'webhook_url']) {
+		const value = options[name];
+		if (typeof value === 'string' && value.trim()) body[name] = value.trim();
+	}
+	if (typeof options.duration === 'number' && options.duration > 0) body.duration = Math.round(options.duration);
+	if (typeof options.captions === 'boolean') body.captions = options.captions;
+	const images = listOf(options.imageUrls);
+	if (images.length) body.images = images;
+
+	const { body: created } = await genMagicRequest.call(this, 'POST', '/api/v1/shorts', {
+		body,
+		timeout: 120_000,
+		itemIndex: i,
+	});
+	const job = created as IDataObject;
+	const id = typeof job.id === 'string' ? job.id : '';
+	if (!id) {
+		throw new NodeApiError(this.getNode(), job as JsonObject, {
+			message: 'GenMagic did not return an ID for the short',
+			itemIndex: i,
+		});
+	}
+	if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean)) return { json: job };
+
+	const maxWaitMs = Math.max(10, this.getNodeParameter('maxWaitTime', i, 1200) as number) * 1000;
+	const deadline = Date.now() + maxWaitMs;
+	let current: IDataObject = job;
+	let headers: IDataObject = {};
+	// It stands still for credit or for the account, and a workflow that waits would not say so.
+	while (current.status === 'processing' && Date.now() < deadline) {
+		await sleep(Math.min(VIDEO_POLL_MS, Math.max(0, deadline - Date.now())));
+		({ body: current, headers } = (await genMagicRequest.call(
+			this,
+			'GET',
+			`/api/v1/shorts/${encodeURIComponent(id)}`,
+			{ timeout: 60_000, itemIndex: i },
+		)) as { body: IDataObject; headers: IDataObject });
+	}
+
+	if (current.status === 'failed') {
+		const why = (current.error as IDataObject | undefined)?.message;
+		throw new NodeOperationError(this.getNode(), 'The short could not be made', {
+			description: String(why ?? 'Making it failed'),
+			itemIndex: i,
+		});
+	}
+	if (current.status === 'waiting_for_credit' || current.status === 'waiting_for_account') {
+		throw new NodeOperationError(
+			this.getNode(),
+			current.status === 'waiting_for_credit'
+				? 'The short is waiting for credit'
+				: 'Your GenMagic account needs your attention before the short can go on',
+			{
+				description:
+					current.status === 'waiting_for_credit'
+						? `Your balance does not cover the next scene. Add credit at ${anchor(PRICING_URL, 'genmagic.co/pricing')} within a day and the short goes on by itself. Then fetch it with Video > Get and the ID ${id}.`
+						: `Open ${anchor(SETTINGS_URL, 'your GenMagic settings')}. The short then goes on by itself. Fetch it with Video > Get and the ID ${id}.`,
+				itemIndex: i,
+			},
+		);
+	}
+	if (current.status !== 'completed') {
+		return {
+			json: {
+				id,
+				status: current.status ?? 'processing',
+				...(current.title ? { title: current.title } : {}),
+				message: `Not ready after ${Math.round(maxWaitMs / 1000)} seconds. It goes on by itself: fetch it later with Video > Get and this ID.`,
+			},
+		};
+	}
+	return await videoOutput.call(this, i, current, headers);
 }
 
 async function createStoryboard(this: IExecuteFunctions, i: number): Promise<Output> {

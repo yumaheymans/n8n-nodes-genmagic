@@ -2,6 +2,7 @@ import type { INodeProperties } from 'n8n-workflow';
 
 import { fileFields, modelFields } from './shared';
 
+const createShort = { resource: ['video'], operation: ['createShort'] };
 const createStoryboard = { resource: ['video'], operation: ['createStoryboard'] };
 const generate = { resource: ['video'], operation: ['generate'] };
 const get = { resource: ['video'], operation: ['get'] };
@@ -38,6 +39,13 @@ export const videoOperations: INodeProperties[] = [
 				value: 'join',
 				description: 'Join finished clips or a completed video batch into one MP4 for free, with optional voiceover or music',
 				action: 'Join video clips into one film',
+			},
+			{
+				name: 'Make a Finished Short',
+				value: 'createShort',
+				description:
+					'Turn an idea or a script into one finished narrated video: filmed scenes, a narrator, captions and music',
+				action: 'Make a finished short',
 			},
 		],
 		default: 'generate',
@@ -190,7 +198,7 @@ export const videoFields: INodeProperties[] = [
 		type: 'string',
 		required: true,
 		default: '',
-		description: 'The job ID returned by Video > Generate',
+		description: 'The ID returned by Video > Generate, Video > Make a Finished Short or Video > Join Clips',
 		displayOptions: { show: get },
 	},
 	...fileFields(generate, { optional: true, extraShow: { waitForCompletion: [true] } }),
@@ -384,4 +392,148 @@ export const videoFields: INodeProperties[] = [
 		displayOptions: { show: { ...join, waitForCompletion: [true] } },
 	},
 	...fileFields(join, { optional: true, extraShow: { waitForCompletion: [true] } }),
+	{
+		displayName: 'Idea or Script',
+		name: 'shortPrompt',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		required: true,
+		default: '',
+		placeholder: 'e.g. Why octopuses have three hearts',
+		description:
+			'An idea in a sentence or two, and the script is written for you. Or your finished script, which is read word for word.',
+		displayOptions: { show: createShort },
+	},
+	{
+		displayName: 'Options',
+		name: 'shortOptions',
+		type: 'collection',
+		placeholder: 'Add option',
+		default: {},
+		displayOptions: { show: createShort },
+		options: [
+			{
+				displayName: 'Aspect Ratio',
+				name: 'aspect_ratio',
+				type: 'options',
+				options: [
+					{ name: 'Landscape (16:9)', value: '16:9' },
+					{ name: 'Portrait (9:16)', value: '9:16' },
+					{ name: 'Square (1:1)', value: '1:1' },
+				],
+				default: '9:16',
+				description: 'The shape of the video',
+			},
+			{
+				displayName: 'Captions',
+				name: 'captions',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to show the spoken words on the video',
+			},
+			{
+				displayName: 'Duration (Seconds)',
+				name: 'duration',
+				type: 'number',
+				typeOptions: { minValue: 15, maxValue: 90 },
+				default: 30,
+				description:
+					'About how long the video lasts when the script is written for you. A script of your own lasts as long as it takes to read, up to 100 seconds.',
+			},
+			{
+				displayName: 'Image URLs',
+				name: 'imageUrls',
+				type: 'string',
+				default: '',
+				placeholder: 'https://example.com/product.png',
+				description:
+					'Comma-separated URLs of up to 4 pictures of people, products or places that have to be recognised in the scenes',
+			},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. Spanish',
+				description: 'The language it is told in. Leave empty for the language you write in.',
+			},
+			{
+				displayName: 'Music',
+				name: 'music',
+				type: 'options',
+				options: [
+					{ name: 'Archive (Piano and Strings)', value: 'archive' },
+					{ name: 'Bright Side (Happy Pop)', value: 'bright' },
+					{ name: 'Chosen to Suit the Story', value: '' },
+					{ name: 'Forward (Modern and Sure)', value: 'forward' },
+					{ name: 'Horizon (Big and Wide)', value: 'horizon' },
+					{ name: 'Kitchen Table (Warm Guitar)', value: 'kitchen' },
+					{ name: 'Lantern (Gentle Night Music)', value: 'lantern' },
+					{ name: 'No Music', value: 'none' },
+					{ name: 'Street (Hard Beat)', value: 'street' },
+					{ name: 'Undertow (Quiet Tension)', value: 'undertow' },
+					{ name: 'Velvet (Slow and Elegant)', value: 'velvet' },
+					{ name: 'Winter Window (Christmas)', value: 'winter' },
+				],
+				default: '',
+				description: 'The music under the narrator',
+			},
+			{
+				displayName: 'Video Model ID',
+				name: 'video_model',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. google/veo-3.1-lite',
+				description:
+					'The model that films the scenes. Leave empty for the usual one. The prices per model are on genmagic.co/shorts-api.',
+			},
+			{
+				displayName: 'Voice',
+				name: 'voice',
+				type: 'options',
+				options: [
+					{ name: 'Bright, Warm Woman', value: 'clear' },
+					{ name: 'British Storyteller', value: 'storyteller' },
+					{ name: 'Chosen to Suit the Story', value: '' },
+					{ name: 'Classic Announcer', value: 'announcer' },
+					{ name: 'Confident Woman', value: 'sure' },
+					{ name: 'Deep, Warm Man', value: 'deep' },
+					{ name: 'Friendly Man', value: 'neighbour' },
+					{ name: 'Lively Young Man', value: 'lively' },
+					{ name: 'Playful Young Woman', value: 'playful' },
+					{ name: 'Velvety British Woman', value: 'velvety' },
+				],
+				default: '',
+				description: 'Who reads it',
+			},
+			{
+				displayName: 'Webhook URL',
+				name: 'webhook_url',
+				type: 'string',
+				default: '',
+				placeholder: 'https://hooks.example.com/genmagic',
+				description: 'Public HTTPS URL that gets one signed message when the video is ready',
+			},
+		],
+	},
+	{
+		displayName: 'Wait for Completion',
+		name: 'waitForCompletion',
+		type: 'boolean',
+		default: true,
+		description:
+			'Whether to wait until the video is ready, usually one to three minutes. Otherwise the node returns its ID right away and Video > Get fetches it later.',
+		displayOptions: { show: createShort },
+	},
+	{
+		displayName: 'Max Wait Time (Seconds)',
+		name: 'maxWaitTime',
+		type: 'number',
+		typeOptions: { minValue: 10 },
+		default: 1200,
+		description:
+			'How long to wait for the video. If it is not ready by then, the node returns its ID for Video > Get; the video goes on by itself.',
+		displayOptions: { show: { ...createShort, waitForCompletion: [true] } },
+	},
+	...fileFields(createShort, { optional: true, extraShow: { waitForCompletion: [true] } }),
 ];

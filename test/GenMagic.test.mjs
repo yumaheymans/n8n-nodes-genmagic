@@ -830,3 +830,86 @@ test('account estimateCost, video createStoryboard, and video join call their AP
 	});
 	assert.equal(jOut[0].json.id, 'join_1');
 });
+
+const SHORT_ID = 'own-vid-1798546807-short-7010a845-5d1b-42e4-8f9e-311bc004ad07';
+
+test('video createShort: one request, waits, and returns the file with its title and script', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const { ctx, calls } = context({
+		params: {
+			resource: 'video',
+			operation: 'createShort',
+			shortPrompt: ' Why octopuses have three hearts ',
+			shortOptions: { duration: 15, captions: false, music: 'none', voice: '', language: 'Spanish', imageUrls: 'https://x/a.png, https://x/b.png' },
+			forCustomer: { customer: 'shop-42', maxCostCents: 120 },
+		},
+		api: [
+			{ statusCode: 202, body: { id: SHORT_ID, object: 'short', status: 'processing' } },
+			{ body: { id: SHORT_ID, status: 'processing', stage: 'filming' } },
+			{
+				body: { id: SHORT_ID, status: 'completed', url: MEDIA, title: 'Three Hearts', script: 'An octopus has three hearts.', language: 'Spanish', duration: 17.08, model: 'x-ai/grok-imagine-video-1.5-lite', cost_cents: 76.5 },
+				headers: { 'x-cost-cents': '76.5' },
+			},
+		],
+		media: { [MEDIA]: { type: 'video/mp4', data: 'MP4' } },
+	});
+	const running = run(ctx);
+	for (let k = 0; k < 40; k++) {
+		await new Promise((done) => setImmediate(done));
+		t.mock.timers.tick(8_000);
+	}
+	const items = await running;
+	assert.equal(calls[0].method, 'POST');
+	assert.equal(calls[0].url, 'https://genmagic.co/api/v1/shorts');
+	assert.deepEqual(calls[0].body, {
+		prompt: 'Why octopuses have three hearts',
+		customer: 'shop-42',
+		max_cost_cents: 120,
+		language: 'Spanish',
+		music: 'none',
+		duration: 15,
+		captions: false,
+		images: ['https://x/a.png', 'https://x/b.png'],
+	});
+	assert.equal(calls[1].url, `https://genmagic.co/api/v1/shorts/${SHORT_ID}`);
+	assert.equal(calls.length, 3);
+	assert.equal(items[0].json.title, 'Three Hearts');
+	assert.equal(items[0].json.script, 'An octopus has three hearts.');
+	assert.equal(items[0].json.cost_usd, 0.765);
+	assert.equal(items[0].binary.data.mimeType, 'video/mp4');
+});
+
+test('video createShort: a short that waits for credit or fails stops the workflow with the reason', async () => {
+	const short = (body) =>
+		context({
+			params: { resource: 'video', operation: 'createShort', shortPrompt: 'x' },
+			api: [{ statusCode: 202, body: { id: SHORT_ID, ...body } }],
+		}).ctx;
+	await assert.rejects(run(short({ status: 'waiting_for_credit' })), (error) => {
+		assert.match(error.message, /waiting for credit/);
+		assert.match(error.description, /goes on by itself/);
+		return true;
+	});
+	await assert.rejects(run(short({ status: 'failed', error: { code: 'request_refused', message: 'Nothing was charged.' } })), (error) => {
+		assert.match(error.message, /could not be made/);
+		assert.match(error.description, /Nothing was charged/);
+		return true;
+	});
+	const started = context({
+		params: { resource: 'video', operation: 'createShort', shortPrompt: 'x', waitForCompletion: false },
+		api: [{ statusCode: 202, body: { id: SHORT_ID, status: 'processing', estimated_cost_cents: 140 } }],
+	});
+	const items = await run(started.ctx);
+	assert.deepEqual(started.calls[0].body, { prompt: 'x' });
+	assert.equal(items[0].json.estimated_cost_cents, 140);
+});
+
+test('video get: a finished short comes with its title and script', async () => {
+	const { ctx } = context({
+		params: { resource: 'video', operation: 'get', videoId: SHORT_ID, downloadFile: false },
+		api: [{ body: { id: SHORT_ID, status: 'completed', url: MEDIA, model: 'genmagic/narrated-video', title: 'Three Hearts', script: 'An octopus.', duration: 17 } }],
+	});
+	const items = await run(ctx);
+	assert.equal(items[0].json.title, 'Three Hearts');
+	assert.equal(items[0].json.duration, 17);
+});

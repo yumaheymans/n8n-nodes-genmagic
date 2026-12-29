@@ -66,7 +66,7 @@ export function hintMessage(offer: Offer, cost: number, balance: number): string
 		const runs = offer.top_up_runs
 			? ` (about ${offer.top_up_runs.toLocaleString('en-US')} more runs like this one)`
 			: '';
-		return `<b>${head}</b> To keep this workflow running, add ${usd(offer.top_up_usd)} once${runs}: no subscription, and the credit does not expire. ${anchor(offer.url, `Add ${usd(offer.top_up_usd)}`)}${how}.`;
+		return `<b>${head}</b> To keep this workflow running, add ${usd(offer.top_up_usd)} once${runs}: no subscription, and you have 12 months to use the credit. ${anchor(offer.url, `Add ${usd(offer.top_up_usd)}`)}${how}.`;
 	}
 	const runs = offer.runs_per_month
 		? `, about ${offer.runs_per_month.toLocaleString('en-US')} runs like this one`

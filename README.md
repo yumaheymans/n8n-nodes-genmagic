@@ -31,6 +31,7 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Video | Generate | Generate a video clip from a prompt with any text-to-video model, open it on an image of yours, or keep characters, products and props consistent with reference images. Set the aspect ratio, length, resolution and sound. The node waits for the render (up to a limit you set) and returns the clip. |
 | Video | Get | Get a video job by ID, with the clip once it is ready. Use it after Generate with Wait for Completion turned off, for example after a Wait node. |
 | Video | Join Clips | Stitch a completed video batch or list of clip IDs/URLs into one finished MP4 for free, with optional voiceover or music audio track mixing. |
+| Video | Make a Finished Short | Turn an idea or a finished script into one narrated video with filmed scenes, a narrator, captions and music. Choose 15 to 90 seconds, the shape, the language, the voice and the music, and add up to 4 pictures that have to be recognised. Returns the MP4 with its title and script, ready to post. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
 | Audio | Generate Music | Generate an original music track from a description of its genre, mood, instruments and tempo. |
 | Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images on pay-as-you-go (up to 100 on any monthly plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
@@ -56,6 +57,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 
 - **Model**: each generating operation has a model dropdown that lists GenMagic's live catalog, newest first, with each model's price. New models appear on their own. Choose **Auto** to let GenMagic pick a well-priced default, or set a model ID with an expression (Model > Get Many lists every ID).
 - **Video**: rendering takes from a few seconds to a few minutes. With **Wait for Completion** on (the default), the node waits up to **Max Wait Time** and returns the clip. If the clip is still rendering by then, or if you turn waiting off, the node returns the job ID, and **Video > Get** fetches the clip later. A video is billed once, when it completes, and a failed render is never billed.
+- **A finished short from one idea**: choose **Video > Make a Finished Short** and write the idea, or paste your script, which is read word for word. The node waits, usually one to three minutes, and returns the video with its title and script, ready for a YouTube, TikTok or Google Drive node. **Maximum Cost (Cents)** under **For Your Own Customer** refuses a dearer one before anything is filmed. Prices per length and model: [genmagic.co/shorts-api](https://genmagic.co/shorts-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
 - **Batch video and image pipelines**: choose **Batch > Create**, pass a JSON array of 1 to 12 items (up to 100 on any monthly plan) from Google Sheets, Airtable, or Shopify, turn **Estimate Only** on first to check total cost and balance coverage, or set **Maximum Total Cost (Cents)** and **Webhook URL** to run the whole batch server-side without looping inside n8n. Full batch API docs: [genmagic.co/batch-video-api](https://genmagic.co/batch-video-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Working for customers of your own**: under **For Your Own Customer**, send your own ID for the customer a result is for. GenMagic keeps what each one cost you under *Your customers* in your account, where each can have a monthly limit. **Maximum Cost (Cents)** has a dearer request refused, uncharged.
@@ -65,7 +67,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 - **Keeping characters consistent**: add **Reference Images** (comma-separated binary fields, URLs, or both, up to 9) with your characters, products or props, and say who is who in the prompt ("the doctor from the first image walks through the door from the second"). A clip follows references or opens on an image, not both. Model > Get shows `references: true` on the models made for it; with the model on Auto, one of them is chosen.
 - **Output field**: generated files go into the binary field named in **Put Output File in Field** (`data` by default).
 
-Ready-made workflows you can paste into n8n, each tested against the live API with its cost, are at [genmagic.co/n8n](https://genmagic.co/n8n?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms): a faceless YouTube Short (script, a vertical image and a voiceover for every scene) and a UGC video ad from a product photo.
+Ready-made workflows you can paste into n8n, each tested against the live API with its cost, are at [genmagic.co/n8n](https://genmagic.co/n8n?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms): a finished short every day, a faceless YouTube Short (script, a vertical image and a voiceover for every scene) and a UGC video ad from a product photo.
 
 Templates in n8n's own library, imported into n8n with one click:
 
@@ -87,7 +89,7 @@ Example workflow ideas:
 The node is free, and GenMagic is pay as you go, with no subscription:
 
 - **To start:** a new account gets a one-time $0.50 starter credit once its email is verified (one per person).
-- **After that:** each run is paid from your GenMagic balance. Top-ups start at $5 and top-up credit never expires. For workflows that run on a schedule, a monthly plan adds more credit than it costs. Add credit on the page that gives you your key, [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms), or at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
+- **After that:** each run is paid from your GenMagic balance. Top-ups start at $5 and top-up credit is valid for 12 months. For workflows that run on a schedule, a monthly plan adds more credit than it costs. Add credit on the page that gives you your key, [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms), or at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **What a run costs:** you see it before and after. The model dropdowns show each model's listed price (per 1M tokens for text, per image, per minute of speech, and the lowest per-second rate for video); the exact amount a generation cost comes back with its result as `cost_usd`, together with your remaining balance as `balance_usd`. Every model's price, side by side, is on [video API pricing](https://genmagic.co/video-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) and [image API pricing](https://genmagic.co/image-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 
 When a run leaves your balance too small for the next run like it, the output pane shows a hint with the monthly plan that keeps the workflow running (sized to what that run cost, with about how many runs a month it covers) and a link to a secure checkout for your account. If a run fails with "Your GenMagic balance is too low for this generation", the error says what the run costs, what your balance holds and the same plan, with a link to pay for it; then run the workflow again. Your API key and credential stay the same. Nothing is billed for a request that is refused or fails.
@@ -105,6 +107,14 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.4.0
+
+**Video > Make a Finished Short**: an idea or a script in, one narrated video with filmed scenes, captions and music out, with its title and script.
+
+### 0.3.0
+
+**Account > Estimate Cost**, **Video > Create Storyboard** and **Video > Join Clips**.
 
 ### 0.2.0
 

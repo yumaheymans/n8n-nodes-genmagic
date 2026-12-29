@@ -26,7 +26,7 @@ export class GenMagicApi implements ICredentialType {
 	properties: INodeProperties[] = [
 		{
 			displayName:
-				'<b>Pay as you go, no subscription.</b> A new GenMagic account gets a one-time $0.50 starter credit once its email is verified (one per person). After that, each run is paid from your GenMagic balance: top-ups start at $5 and never expire. Each model dropdown shows the price, and every result says what it cost and what is left. <a href="https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=credential&utm_campaign=agent-platforms" target="_blank">Get your API key</a>; the same page adds credit when you need it.',
+				'<b>Pay as you go, no subscription.</b> A new GenMagic account gets a one-time $0.50 starter credit once its email is verified (one per person). After that, each run is paid from your GenMagic balance: top-ups start at $5 and are valid for 12 months. Each model dropdown shows the price, and every result says what it cost and what is left. <a href="https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=credential&utm_campaign=agent-platforms" target="_blank">Get your API key</a>; the same page adds credit when you need it.',
 			name: 'pricingNotice',
 			type: 'notice',
 			default: '',
