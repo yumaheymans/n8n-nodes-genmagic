@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (2026-12-29)
+
+- **Duration** opens at 4 seconds, a length the model behind **Auto** makes. It opened at 5, which that model does not.
+- When the chosen model does not make the length, size or shape you set, GenMagic now makes the closest one it does, and the output says so in `note`.
+- When a run stops because the balance is too low, the link that adds credit stands out in the error.
+
 ## 0.5.0 (2026-12-29)
 
 - New **Video > Edit** operation: change a finished video with one sentence, or put another person, product or outfit from your pictures into it. It takes a GenMagic clip or a public link to a video of your own (up to 30 seconds), waits until the new version is ready, or returns its ID for **Video > Get**.

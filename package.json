@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-genmagic",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"description": "n8n community node for GenMagic: make a finished narrated short from one idea, put another person or product into a video you have, estimate costs upfront, storyboard consistent scenes, generate or batch up to 100 videos and images, join clips with voiceover for free, remove backgrounds, and make music, speech and text with 450+ AI models through one API key.",
 	"license": "MIT",
 	"homepage": "https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms",

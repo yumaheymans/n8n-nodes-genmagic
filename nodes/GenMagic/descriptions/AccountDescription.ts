@@ -59,7 +59,7 @@ export const accountFields: INodeProperties[] = [
 				name: 'duration',
 				type: 'number',
 				typeOptions: { minValue: 1 },
-				default: 5,
+				default: 4,
 				description: 'Clip duration in seconds (for video models)',
 			},
 			{

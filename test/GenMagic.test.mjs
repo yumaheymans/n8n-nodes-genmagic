@@ -492,6 +492,23 @@ test('video: a talking photo sends the portrait as the opening image and the voi
 	assert.deepEqual(calls[0].body, { prompt: 'Hi, this is Lena from the bakery.', model: 'heygen/avatar-iv', image: 'https://example.com/lena.jpg', voice: 'Cassidy' });
 });
 
+// GenMagic makes the closest clip the model offers and says what it changed; the output passes those words on.
+test('video: a length the model does not make comes back with a note, waited for or not', async () => {
+	const note = 'Veo 3.1 Lite makes clips of 4, 6 or 8 seconds, so this one is 6 seconds long instead of 5.';
+	const started = { statusCode: 202, body: { id: 'v5', status: 'queued', model: 'google/veo-3.1-lite', note } };
+	const early = context({ params: { resource: 'video', operation: 'generate', prompt: 'x', options: { duration: 5 }, waitForCompletion: false }, api: [started] });
+	const [item] = await run(early.ctx);
+	assert.equal(early.calls[0].body.duration, 5);
+	assert.equal(item.json.note, note);
+	const done = context({
+		params: { resource: 'video', operation: 'generate', prompt: 'x', options: { duration: 5 }, waitForCompletion: true, maxWaitTime: 60, downloadFile: false },
+		api: [started, { statusCode: 200, body: { id: 'v5', status: 'completed', model: 'google/veo-3.1-lite', url: 'https://genmagic.co/v.mp4', cost_cents: 45 } }],
+	});
+	const [made] = await run(done.ctx);
+	assert.equal(made.json.note, note);
+	assert.equal(made.json.url, 'https://genmagic.co/v.mp4');
+});
+
 // A refusal for credit carries the link that pays for the plan GenMagic offers this workflow (error.pay_url): n8n
 // shows the error's description as HTML, so the builder clicks it right where the run stopped.
 test('errors: a 402 with a pay link makes the link clickable in the description', async () => {
@@ -503,7 +520,7 @@ test('errors: a 402 with a pay link makes the link clickable in the description'
 	});
 	await assert.rejects(run(ctx), (error) => {
 		assert.equal(error.message, 'Your GenMagic balance is too low for this generation');
-		assert.match(error.description, /no sign-in: <a href="https:\/\/genmagic\.co\/pay\?t=abc\.def" target="_blank">Open the secure checkout<\/a>$/);
+		assert.match(error.description, /no sign-in: <a href="https:\/\/genmagic\.co\/pay\?t=abc\.def" target="_blank"><mark><b>Open the secure checkout<\/b><\/mark><\/a>$/);
 		assert.match(error.description, /costs about \$0\.30/);
 		return true;
 	});

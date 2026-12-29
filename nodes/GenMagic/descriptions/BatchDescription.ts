@@ -146,7 +146,7 @@ export const batchFields: INodeProperties[] = [
 				name: 'duration',
 				type: 'number',
 				typeOptions: { minValue: 1, maxValue: 600 },
-				default: 5,
+				default: 4,
 				description: 'Video only: length of each clip in seconds',
 			},
 			{

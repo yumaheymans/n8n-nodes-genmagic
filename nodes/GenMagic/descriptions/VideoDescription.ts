@@ -99,7 +99,7 @@ export const videoFields: INodeProperties[] = [
 				name: 'duration',
 				type: 'number',
 				typeOptions: { minValue: 1 },
-				default: 5,
+				default: 4,
 				description:
 					"Clip length. Each model supports its own lengths (listed by Model > Get); leave this out to use the model's default.",
 			},
@@ -334,7 +334,7 @@ export const videoFields: INodeProperties[] = [
 				name: 'duration',
 				type: 'number',
 				typeOptions: { minValue: 1 },
-				default: 5,
+				default: 4,
 				description: 'Seconds per clip in the returned batch payload',
 			},
 			{

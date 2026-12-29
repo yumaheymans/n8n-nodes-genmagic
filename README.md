@@ -110,6 +110,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 
 ## Version history
 
+### 0.5.1
+
+**Duration** opens at 4 seconds, a length the model behind **Auto** makes. A length, size or shape the chosen model does not make becomes the closest it does, and the output says so in `note`.
+
 ### 0.5.0
 
 **Video > Edit**: change a finished video with one sentence, or put another person, product or outfit from your pictures into it.

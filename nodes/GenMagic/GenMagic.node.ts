@@ -499,9 +499,11 @@ async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output
 		});
 	}
 
+	// What GenMagic made different from the options, in words: a length or size the model does not make becomes its closest.
+	const note: IDataObject = typeof job.note === 'string' && job.note ? { note: job.note } : {};
 	if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean)) {
 		return {
-			json: { id, status: job.status ?? 'queued', model: job.model ?? model ?? AUTO_MODEL },
+			json: { id, status: job.status ?? 'queued', model: job.model ?? model ?? AUTO_MODEL, ...note },
 		};
 	}
 
@@ -521,10 +523,12 @@ async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output
 				status: current.status ?? 'processing',
 				model: current.model ?? job.model ?? model ?? AUTO_MODEL,
 				message: `Still rendering after ${Math.round(maxWaitMs / 1000)} seconds. Fetch it later with Video > Get and this ID; it is billed once, when it completes.`,
+				...note,
 			},
 		};
 	}
-	return await videoOutput.call(this, i, current, headers);
+	const output = await videoOutput.call(this, i, current, headers);
+	return { ...output, json: { ...output.json, ...note } };
 }
 
 async function getVideo(this: IExecuteFunctions, i: number): Promise<Output> {

@@ -23,7 +23,7 @@ import { NodeApiError } from 'n8n-workflow';
 export const BASE_URL = 'https://genmagic.co';
 
 /** This package's version, sent as X-GenMagic-Client. The tests fail when it differs from package.json. */
-export const PACKAGE_VERSION = '0.5.0';
+export const PACKAGE_VERSION = '0.5.1';
 
 const UTM = 'utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms';
 const KEYS_URL = `${BASE_URL}/get-api-key?${UTM}`;
@@ -168,7 +168,8 @@ export function apiError(
 		description = `${said}. Open ${VERIFY_URL}, then run the node again.`;
 	} else if (status === 402) {
 		message = 'Your GenMagic balance is too low for this generation';
-		// n8n shows a description as HTML, so the way to pay is a link the builder can click, right where the run stopped.
+		// n8n shows a description as HTML, so the way to pay is a link the builder can click, right where the run stopped. It
+		// draws a link in the colour of the words around it, without a line under it, so this one is marked and bold.
 		description = payUrl
 			? linked(said, payUrl, 'Open the secure checkout')
 			: `${linked(said)} Add credits at ${anchor(PRICING_URL, 'genmagic.co/pricing')}.`;
@@ -202,9 +203,11 @@ function escapeHtml(text: string): string {
 	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** A link n8n renders in an error description or a hint (both are shown as sanitized HTML). */
-export function anchor(url: string, label: string): string {
-	return `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(label)}</a>`;
+/** A link n8n renders in an error description or a hint (both are shown as sanitized HTML). `marked`: bold on a marked
+ *  ground, the only styling n8n keeps, for the one link a stopped run needs. */
+export function anchor(url: string, label: string, marked = false): string {
+	const words = marked ? `<mark><b>${escapeHtml(label)}</b></mark>` : escapeHtml(label);
+	return `<a href="${escapeHtml(url)}" target="_blank">${words}</a>`;
 }
 
 /**
@@ -219,8 +222,8 @@ export function linked(text: string, payUrl?: string, payLabel?: string): string
 			const url = part.replace(/[.,;]+$/, '');
 			const tail = part.slice(url.length);
 			if (!isGenMagicUrl(url)) return escapeHtml(part);
-			const label = payUrl && url === payUrl && payLabel ? payLabel : url.replace(/^https:\/\//, '').replace(/\?.*$/, '');
-			return anchor(url, label) + escapeHtml(tail);
+			if (payUrl && url === payUrl && payLabel) return anchor(url, payLabel, true) + escapeHtml(tail);
+			return anchor(url, url.replace(/^https:\/\//, '').replace(/\?.*$/, '')) + escapeHtml(tail);
 		})
 		.join('');
 }
