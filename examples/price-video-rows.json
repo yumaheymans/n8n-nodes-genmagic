@@ -1,0 +1,135 @@
+{
+  "name": "Compare video costs for spreadsheet rows before rendering",
+  "nodes": [
+    {
+      "name": "Price the list",
+      "id": "48e3f620-4b7d-4bdc-8c53-9fe2c68f5b35",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "24 kitchen products",
+      "id": "bd464cb9-4ca5-4eb0-8186-1479aa20361a",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        180
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"products\": [\n    {\n      \"sku\": \"table-01\",\n      \"prompt\": \"Slow camera push toward a slate blue teapot on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-02\",\n      \"prompt\": \"Slow camera push toward a white espresso cup on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-03\",\n      \"prompt\": \"Slow camera push toward a glazed sugar bowl on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-04\",\n      \"prompt\": \"Slow camera push toward a ribbed glass pitcher on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-05\",\n      \"prompt\": \"Slow camera push toward a speckled pasta bowl on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-06\",\n      \"prompt\": \"Slow camera push toward a stoneware carafe on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-07\",\n      \"prompt\": \"Slow camera push toward a maple serving tray on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-08\",\n      \"prompt\": \"Slow camera push toward a smoked glass tumbler on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-09\",\n      \"prompt\": \"Slow camera push toward a ceramic oil cruet on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-10\",\n      \"prompt\": \"Slow camera push toward a cork trivet on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-11\",\n      \"prompt\": \"Slow camera push toward a terracotta bread plate on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-12\",\n      \"prompt\": \"Slow camera push toward a brass measuring spoon on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-13\",\n      \"prompt\": \"Slow camera push toward a linen napkin on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-14\",\n      \"prompt\": \"Slow camera push toward a olive wood salad fork on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-15\",\n      \"prompt\": \"Slow camera push toward a glass butter dish on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-16\",\n      \"prompt\": \"Slow camera push toward a walnut knife block on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-17\",\n      \"prompt\": \"Slow camera push toward a stainless milk jug on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-18\",\n      \"prompt\": \"Slow camera push toward a ceramic lemon press on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-19\",\n      \"prompt\": \"Slow camera push toward a black pepper mill on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-20\",\n      \"prompt\": \"Slow camera push toward a enamel roasting pan on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-21\",\n      \"prompt\": \"Slow camera push toward a cast iron skillet on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-22\",\n      \"prompt\": \"Slow camera push toward a copper saucepan on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-23\",\n      \"prompt\": \"Slow camera push toward a woven bread basket on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    },\n    {\n      \"sku\": \"table-24\",\n      \"prompt\": \"Slow camera push toward a folded tea towel on an oak table. Late sunlight crosses the surface. Keep the product still and centered.\"\n    }\n  ]\n}",
+        "options": {}
+      }
+    },
+    {
+      "name": "One item per product",
+      "id": "5afa7ea1-ed3b-4dfd-b389-edb1571e47dd",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        480,
+        180
+      ],
+      "parameters": {
+        "fieldToSplitOut": "products",
+        "options": {}
+      }
+    },
+    {
+      "name": "Compare the full order",
+      "id": "43573817-2d7e-401e-9960-9cefacaf2a34",
+      "type": "n8n-nodes-genmagic.genMagic",
+      "typeVersion": 2,
+      "position": [
+        745,
+        180
+      ],
+      "parameters": {
+        "resource": "batch",
+        "operation": "compareVideoRows",
+        "rowPrompt": "prompt",
+        "rowId": "sku",
+        "rowImage": "",
+        "rowSeconds": 6,
+        "rowAspect": "9:16",
+        "rowSound": false,
+        "rowRetakes": 3
+      }
+    },
+    {
+      "name": "How to use your list",
+      "id": "1ddd380a-869c-467e-af52-2d4efc4b993f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -55,
+        -105
+      ],
+      "parameters": {
+        "width": 675,
+        "height": 230,
+        "content": "## Compare a video order for free\nInstall **GenMagic 0.6.0 or later**. Execute once to compare 24 six-second clips on three models, plus the cost of three optional new takes. No credential needed.\n\nFor your own sheet, connect **Google Sheets → Get Row(s)** or **Extract from File → CSV** directly to the last node. Match Prompt Column and ID Column to your headers. Use Opening Image Column for product photos."
+      }
+    },
+    {
+      "name": "Try one first",
+      "id": "12c96871-be80-441f-93ac-240a7112b909",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -105
+      ],
+      "parameters": {
+        "width": 530,
+        "height": 230,
+        "content": "## If you like a quote\n[Get a GenMagic key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=workflow&utm_campaign=video-rows). Keep the same rows. Change the last operation to **Make Videos From Rows**. Select a model, keep **First Row Only**, and check the price.\n\nRendering requires an explicit switch, a maximum in cents and an order ID. Choose **Remaining Rows** to skip the one already made."
+      }
+    }
+  ],
+  "connections": {
+    "Price the list": {
+      "main": [
+        [
+          {
+            "node": "24 kitchen products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24 kitchen products": {
+      "main": [
+        [
+          {
+            "node": "One item per product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per product": {
+      "main": [
+        [
+          {
+            "node": "Compare the full order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 
+import { videoRowFields } from './VideoRowsDescription';
 import { AUTO_MODEL } from '../models';
 
 const create = { resource: ['batch'], operation: ['create'] };
@@ -20,9 +21,15 @@ export const batchOperations: INodeProperties[] = [
 				action: 'Cancel a batch',
 			},
 			{
+				name: 'Compare Video Costs',
+				value: 'compareVideoRows',
+				description: 'Price all input rows together on three video models without a key or a render',
+				action: 'Compare video costs for input rows',
+			},
+			{
 				name: 'Create',
 				value: 'create',
-				description: 'Create or estimate a batch of up to 12 videos or images (100 on a monthly plan) in one request',
+				description: 'Create or estimate a batch of up to 12 videos or images (100 after a top-up or with a plan) in one request',
 				action: 'Create a batch',
 			},
 			{
@@ -37,12 +44,19 @@ export const batchOperations: INodeProperties[] = [
 				description: 'List recent batches, newest first',
 				action: 'Get many batches',
 			},
+			{
+				name: 'Make Videos From Rows',
+				value: 'makeVideoRows',
+				description: 'Check the account price or start the first row, the rest or all rows under a spend limit',
+				action: 'Make videos from input rows',
+			},
 		],
 		default: 'create',
 	},
 ];
 
 export const batchFields: INodeProperties[] = [
+	...videoRowFields,
 	{
 		displayName: 'Media Type',
 		name: 'batchType',
@@ -62,7 +76,7 @@ export const batchFields: INodeProperties[] = [
 		required: true,
 		default: '[\n  { "custom_id": "item-1", "prompt": "Slow studio pan over a ceramic coffee mug in warm morning light" }\n]',
 		description:
-			'JSON array of items (1 to 12 on pay-as-you-go, up to 100 on any monthly plan). Each item needs a prompt, an image URL, or both, plus optional custom_id and picture_prompt.',
+			'JSON array of items (1 to 12 before purchase, up to 100 after a top-up or with a plan). Each item needs a prompt, an image URL, or both, plus optional custom_id and picture_prompt.',
 		displayOptions: { show: create },
 	},
 	{

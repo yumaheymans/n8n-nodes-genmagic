@@ -1,6 +1,25 @@
-# n8n-nodes-genmagic
+# GenMagic for n8n
 
-This is an n8n community node. It lets you use [GenMagic](https://genmagic.co/?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) in your n8n workflows.
+**How much would it cost to turn every row of a spreadsheet into a video?** Connect Google Sheets, a CSV import or your product feed to **Batch > Compare Video Costs**. You get three quotes for the entire input, including a separate price for trying the first row. No API key, signup or rendering required. Only the count and video settings go to GenMagic during comparison.
+
+[Download the 24-product workflow](https://raw.githubusercontent.com/yumaheymans/n8n-nodes-genmagic/0.6.0/examples/price-video-rows.json) · [See the n8n output](https://github.com/yumaheymans/n8n-nodes-genmagic/blob/0.6.0/examples/quote-2027-01-01.json) · [Get a key for the first row](https://genmagic.co/get-api-key?utm_source=npm&utm_medium=readme&utm_campaign=video-rows&model=google%2Fveo-3.1-lite)
+
+## What would 24 product clips cost?
+
+This workflow priced 24 vertical six-second clips at 720p, without sound or opening photos, on January 1, 2027. That is 144 seconds of footage. The last column budgets for three more successful takes, without ordering them.
+
+| Model | First clip | Other 23 | All 24 | 24 plus 3 takes |
+| --- | ---: | ---: | ---: | ---: |
+| Veo 3.1 Lite | $0.27 | $6.21 | $6.48 | $7.29 |
+| Seedance 2.0 Mini | $0.369 | $8.487 | $8.856 | $9.963 |
+| Wan 3.0 | $0.54 | $12.42 | $12.96 | $14.58 |
+
+These are quotes. Run the workflow to refresh them. When enough clips have finished on a model, its quote also includes the median time per clip and the time within which 90% finished. Those times cover the model's recent clips across settings. They do not predict when a batch will finish.
+
+1. Install version 0.6.0 or later. Import the JSON in n8n and execute it. Replace the sample input with your rows, using a prompt column, an optional unique ID such as a SKU and an optional public HTTPS opening photo per row.
+2. Keep the same input and order. To try the first clip, connect your GenMagic API credential, select **Batch > Make Videos From Rows** and choose a model. Leave **First Row Only** selected and **Start Rendering** off. This checks your balance and key limit for free. With sufficient credit, it also sends the selected prompts, IDs and photo links for a final batch quote.
+3. If you have no credit, a $5 one-time top-up covers the example first clip. A $10 top-up covers all 24 on Veo. You spend only the cost of successful clips and keep the unused credit. Batches can contain up to 12 items before purchase or up to 100 after one top-up or with a plan.
+4. To order, turn on **Start Rendering**, enter your maximum in whole cents and give this order a unique ID. For the Veo example, 27 cents covers row one. Read its returned `id` with **Batch > Get** and review the clip. Turn rendering off before choosing **Remaining Rows (Skip First)** to check the other 23, then set a separate limit for them. The example uses 621 cents. Keep the same order ID and unchanged inputs when retrying the same request within 24 hours.
 
 GenMagic gives you one API key and one pay-as-you-go balance for 450+ AI models from every major lab: images (GPT Image, Nano Banana, FLUX, Seedream, Recraft background removal and more), video (Veo, Seedance, Kling, HappyWan, Wan, Hailuo, HeyGen, Runway and more), speech, music (Lyria) and text. Pick a model per step, or let GenMagic pick one for you, and get the generated file straight into your workflow.
 
@@ -35,7 +54,9 @@ On self-hosted n8n you can also follow the [GUI installation guide](https://docs
 | Video | Make a Finished Short | Turn an idea or a finished script into one narrated video with filmed scenes, a narrator, captions and music. Choose 10 to 90 seconds, the shape, the language, the voice and the music, and add up to 4 pictures that have to be recognised. Returns the MP4 with its title and script, ready to post. |
 | Audio | Generate Speech | Turn text into spoken audio, with a choice of voice on models that offer several. |
 | Audio | Generate Music | Generate an original music track from a description of its genre, mood, instruments and tempo. |
-| Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images on pay-as-you-go (up to 100 on any monthly plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
+| Batch | Compare Video Costs | Price 1 to 100 incoming rows on Veo, Seedance and Wan without credentials. |
+| Batch | Make Videos From Rows | Check or submit the first item, the remaining rows or the full list with an order ID and a cost limit. |
+| Batch | Create | Create or price (`Estimate Only`) a batch of 1 to 12 videos or images before purchase (up to 100 after a top-up or with a plan) in one request, with optional spend guard (`Maximum Total Cost`), webhook callback, and completion polling. |
 | Batch | Get | Get a batch by ID with progress counts, total cost, and every finished clip or image URL with its `custom_id`. |
 | Batch | Get Many | List recent batches, newest first. |
 | Batch | Cancel | Stop remaining queued items in a batch (items already rendering finish normally). |
@@ -51,7 +72,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 
 ## Credentials
 
-1. Open [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). It takes you through a free account and email verification to your API key. A new account gets a one-time $0.50 starter credit once its email is verified (one per person). The same page shows your balance and adds credit, from $5, when you need it.
+1. Open [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms). It takes you through a free account and email verification to your API key. Eligible first-time users can receive $0.50 in starter credit after email verification. The same page shows your balance and adds credit, from $5, when you need it.
 2. In n8n, create a **GenMagic API** credential and paste the key. n8n checks it by reading your balance, which costs nothing.
 
 ## Usage
@@ -61,7 +82,7 @@ The node can also be used as a tool by n8n's AI Agent, which then receives each 
 - **A finished short from one idea**: choose **Video > Make a Finished Short** and write the idea, or paste your script, which is read word for word. The node waits, usually one to three minutes, and returns the video with its title and script, ready for a YouTube, TikTok or Google Drive node. **Maximum Cost (Cents)** under **For Your Own Customer** refuses a dearer one before anything is filmed. Prices per length and model: [genmagic.co/shorts-api](https://genmagic.co/shorts-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **The same ad with another presenter or product**: choose **Video > Edit**, give the link to your ad, add pictures under **Options**, and write one change: "Replace the woman with the man in the picture. He says the same words." Run it over a sheet of presenters or products and each row returns its own version of the ad. Examples and prices: [genmagic.co/replace-person-in-video](https://genmagic.co/replace-person-in-video?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Removing a background**: choose **Image > Remove Background**, pass the input binary field (`data` by default) or an **Image URL**, and the node returns a transparent WebP cutout at input resolution with no prompt needed.
-- **Batch video and image pipelines**: choose **Batch > Create**, pass a JSON array of 1 to 12 items (up to 100 on any monthly plan) from Google Sheets, Airtable, or Shopify, turn **Estimate Only** on first to check total cost and balance coverage, or set **Maximum Total Cost (Cents)** and **Webhook URL** to run the whole batch server-side without looping inside n8n. Full batch API docs: [genmagic.co/batch-video-api](https://genmagic.co/batch-video-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
+- **Batch video and image pipelines**: choose **Batch > Create**, pass a JSON array of 1 to 12 items (up to 100 after a top-up or with a plan) from Google Sheets, Airtable, or Shopify, turn **Estimate Only** on first to check total cost and balance coverage, or set **Maximum Total Cost (Cents)** and **Webhook URL** to run the whole batch server-side without looping inside n8n. Full batch API docs: [genmagic.co/batch-video-api](https://genmagic.co/batch-video-api?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **Working for customers of your own**: under **For Your Own Customer**, send your own ID for the customer a result is for. GenMagic keeps what each one cost you under *Your customers* in your account, where each can have a monthly limit. **Maximum Cost (Cents)** has a dearer request refused, uncharged.
 - **Editing an image**: add the **Reference Images (Binary Fields)** option and name the input field that holds the image, for example `data`, then describe the change in the prompt.
 - **Several references in one image**: list them comma-separated in **Reference Images (Binary Fields)** and **Reference Image URLs** (fields first, then URLs, up to 16), and say in the prompt which is which, in that order: "image 1 is the layout, image 2 and image 3 are the two characters". Models that read several pictures, such as Nano Banana and Qwen Image, follow them all.
@@ -90,7 +111,7 @@ Example workflow ideas:
 
 The node is free, and GenMagic is pay as you go, with no subscription:
 
-- **To start:** a new account gets a one-time $0.50 starter credit once its email is verified (one per person).
+- **To start:** eligible first-time users can receive $0.50 in starter credit after email verification. Check your balance before ordering.
 - **After that:** each run is paid from your GenMagic balance. Top-ups start at $5 and top-up credit is valid for 12 months. For workflows that run on a schedule, a monthly plan adds more credit than it costs. Add credit on the page that gives you your key, [genmagic.co/get-api-key](https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms), or at [genmagic.co/pricing](https://genmagic.co/pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 - **What a run costs:** you see it before and after. The model dropdowns show each model's listed price (per 1M tokens for text, per image, per minute of speech, and the lowest per-second rate for video); the exact amount a generation cost comes back with its result as `cost_usd`, together with your remaining balance as `balance_usd`. Every model's price, side by side, is on [video API pricing](https://genmagic.co/video-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms) and [image API pricing](https://genmagic.co/image-api-pricing?utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms).
 
@@ -98,7 +119,7 @@ When a run leaves your balance too small for the next run like it, the output pa
 
 ## Compatibility
 
-Tested with n8n 2.41.6. The package has no runtime dependencies.
+The row workflow was tested with n8n 2.50.23. The package has no runtime dependencies.
 
 ## Resources
 
@@ -109,6 +130,10 @@ Tested with n8n 2.41.6. The package has no runtime dependencies.
 - Support: hello@genmagic.co
 
 ## Version history
+
+### 0.6.0
+
+Compare a spreadsheet across three video models without a key. Check your balance and choose which rows to make under a cost limit. Requests for the same order can be retried within 24 hours.
 
 ### 0.5.2
 
@@ -132,7 +157,7 @@ A search for "Kling" or "shorts" in the nodes panel finds GenMagic: Kling 4.0 an
 
 ### 0.2.0
 
-**Batch** resource (`Create`, `Get`, `Get Many`, `Cancel`) for multi-item video and image pipelines (up to 12 items on pay-as-you-go, 100 on any monthly plan) with dry-run estimates, spend caps, and webhooks.
+**Batch** resource (`Create`, `Get`, `Get Many`, `Cancel`) for multi-item video and image pipelines (up to 12 items before purchase, 100 after a top-up or with a plan) with dry-run estimates, spend caps, and webhooks.
 
 ### 0.1.21
 

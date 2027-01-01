@@ -25,6 +25,7 @@ import {
 	getVideoModels,
 } from './models';
 import type { ModelParameter } from './descriptions/shared';
+import { videoRows } from './videoRows';
 import { addPlanHint } from './planHint';
 import {
 	anchor,
@@ -87,6 +88,7 @@ const GENMAGIC_CODEX: NonNullable<INodeTypeDescription['codex']> = {
 		'remove background',
 		'AI video generator',
 		'video generation',
+		'batch video',
 		'shorts',
 		'logo',
 		'LLM',
@@ -128,6 +130,7 @@ export class GenMagic implements INodeType {
 			{
 				name: 'genMagicApi',
 				required: true,
+				displayOptions: { hide: { operation: ['compareVideoRows'] } },
 			},
 		],
 		properties: [
@@ -177,6 +180,22 @@ export class GenMagic implements INodeType {
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
+		// These operations turn all incoming rows into ONE decision or batch.
+		// The ordinary item loop would quote or submit the same job once per row.
+		if (items.length && this.getNodeParameter('resource', 0) === 'batch') {
+			const action = this.getNodeParameter('operation', 0);
+			if (action === 'compareVideoRows' || action === 'makeVideoRows') {
+				const pairedItem = items.map((_, item) => ({ item }));
+				try {
+					const json = await videoRows.call(this, items, action);
+					return [[{ json, pairedItem }]];
+				} catch (error) {
+					if (this.continueOnFail()) return [[{ json: { error: (error as Error).message }, pairedItem }]];
+					if (error instanceof NodeOperationError) throw new NodeOperationError(this.getNode(), error);
+					throw new NodeApiError(this.getNode(), error as JsonObject);
+				}
+			}
+		}
 		const returnData: INodeExecutionData[] = [];
 		// One plan hint per execution at most (planHint.ts), after the first run that leaves too little for the next.
 		let hinted = false;
@@ -369,6 +388,26 @@ function forCustomer(this: IExecuteFunctions, i: number): IDataObject {
 	};
 }
 
+/** Loop iterations can send different work at the same item index. A new execution
+ * needs an explicit order reference if it is retrying a previous execution. */
+function idempotencyKeyFor(this: IExecuteFunctions, i: number, operation: string): string {
+	const collection = this.getNodeParameter('forCustomer', i, {}) as IDataObject;
+	const custom = typeof collection.idempotencyKey === 'string' ? collection.idempotencyKey.trim() : '';
+	if (custom) {
+		if (!/^[!-~]{1,255}$/.test(custom)) {
+			throw new NodeOperationError(this.getNode(), 'Use up to 255 printable ASCII characters without spaces for the idempotency key', { itemIndex: i });
+		}
+		return custom;
+	}
+	const execution = this.getExecutionId?.();
+	const node = this.getNode().id;
+	const iteration = this.getWorkflowDataProxy?.(i).$runIndex;
+	if (execution && node && typeof iteration === 'number') {
+		return `n8n-${execution}-${node}-${iteration}-${i}-${operation}`;
+	}
+	return `n8n-run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${i}-${operation}`;
+}
+
 async function generateImage(this: IExecuteFunctions, i: number): Promise<Output[]> {
 	const options = this.getNodeParameter('options', i, {}) as IDataObject;
 	const body: IDataObject = { prompt: prompt.call(this, i, 'prompt', 'A prompt'), ...forCustomer.call(this, i) };
@@ -388,6 +427,7 @@ async function generateImage(this: IExecuteFunctions, i: number): Promise<Output
 		{
 			body,
 			itemIndex: i,
+			idempotencyKey: idempotencyKeyFor.call(this, i, 'image'),
 		},
 	);
 	const data = (result as { data?: unknown } | null)?.data;
@@ -436,6 +476,7 @@ async function removeBackground(this: IExecuteFunctions, i: number): Promise<Out
 		{
 			body: { model: REMOVE_BACKGROUND_MODEL, image, ...forCustomer.call(this, i) },
 			itemIndex: i,
+			idempotencyKey: idempotencyKeyFor.call(this, i, 'remove-bg'),
 		},
 	);
 	const data = (result as { data?: unknown } | null)?.data;
@@ -491,6 +532,7 @@ async function generateVideo(this: IExecuteFunctions, i: number): Promise<Output
 		body,
 		timeout: 60_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'video'),
 	});
 	const job = created as IDataObject;
 	const id = typeof job.id === 'string' ? job.id : '';
@@ -605,6 +647,7 @@ async function generateAudio(
 			expectFile: true,
 			timeout: 300_000,
 			itemIndex: i,
+			idempotencyKey: idempotencyKeyFor.call(this, i, kind),
 		},
 	);
 	const data = Buffer.from(audio as Buffer);
@@ -638,6 +681,7 @@ async function generateText(this: IExecuteFunctions, i: number): Promise<Output>
 		body,
 		timeout: 300_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'text'),
 	});
 	const text = result as IDataObject;
 	return {
@@ -722,6 +766,7 @@ async function createShort(this: IExecuteFunctions, i: number): Promise<Output> 
 		body,
 		timeout: 120_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'short'),
 	});
 	const job = created as IDataObject;
 	const id = typeof job.id === 'string' ? job.id : '';
@@ -804,6 +849,7 @@ async function createStoryboard(this: IExecuteFunctions, i: number): Promise<Out
 		body,
 		timeout: 180_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'storyboard'),
 	});
 	return { json: { ...(result as IDataObject), ...metering(headers) } };
 }
@@ -834,6 +880,7 @@ async function editVideo(this: IExecuteFunctions, i: number): Promise<Output> {
 		// GenMagic fetches a video of up to 100 MB before it answers.
 		timeout: 120_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'video-edit'),
 	});
 	const job = created as IDataObject;
 	const id = typeof job.id === 'string' ? job.id : '';
@@ -913,6 +960,7 @@ async function joinVideos(this: IExecuteFunctions, i: number): Promise<Output> {
 		body,
 		timeout: 60_000,
 		itemIndex: i,
+		idempotencyKey: idempotencyKeyFor.call(this, i, 'video-join'),
 	});
 	const job = created as IDataObject;
 	const id = typeof job.id === 'string' ? job.id : '';
@@ -1034,6 +1082,7 @@ async function createBatch(this: IExecuteFunctions, i: number): Promise<Output> 
 		body,
 		timeout: 60_000,
 		itemIndex: i,
+		...(estimateOnly ? {} : { idempotencyKey: idempotencyKeyFor.call(this, i, 'batch') }),
 	});
 	const batch = created as IDataObject;
 	if (estimateOnly || !(this.getNodeParameter('waitForCompletion', i, false) as boolean)) {

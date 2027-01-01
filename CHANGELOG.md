@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (2027-01-01)
+
+- Compare incoming rows across three video models with live prices and observed times per clip. No key required.
+- Check credit and choose the first row, the rest or the entire batch. Rendering requires an order ID and an explicit spending limit.
+- Reuse the same request reference on transient failures. An optional reference per item lets callers retry unchanged orders across executions for 24 hours.
+- Correct the batch limit after a one-time credit purchase.
+
 ## 0.5.2 (2026-12-29)
 
 - A search for "Kling" or "shorts" in the nodes panel finds GenMagic. Kling 4.0 and Kling 4.5 Preview joined the model list on December 22, and the finished short came with 0.4.0.

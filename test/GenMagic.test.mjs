@@ -981,3 +981,111 @@ test('video get: a finished short comes with its title and script', async () => 
 	assert.equal(items[0].json.title, 'Three Hearts');
 	assert.equal(items[0].json.duration, 17);
 });
+
+const videoModels = ['google/veo-3.1-lite', 'bytedance/seedance-2.0-mini', 'alibaba/wan-3.0'];
+const row = (n) => ({ json: { sku: 'sku-' + n, prompt: 'Private prompt ' + n, photo: 'https://example.com/p-' + n, other: 'not for API' } });
+function videoQuote(count, model = videoModels[0], fields = {}) {
+	return { body: { category: 'video', model, currency: 'usd', count, total_cents: count * 27, per_call_cents: 27,
+		basis: { duration_seconds: 6, resolution: '720p', generate_audio: false }, covered: true, balance_usd: 10, ...fields } };
+}
+function exactQuote(items, fields = {}) {
+	return { body: { object: 'batch.estimate', items, model: videoModels[0], aspect_ratio: '9:16', duration: 6, resolution: '720p', generate_audio: false,
+		estimated_total_cents: items * 27, covered: true, ...fields } };
+}
+function fromRows(params, api, size = 3) {
+	const test = context({ params: { resource: 'batch', operation: 'makeVideoRows', rowId: 'sku', ...params }, api });
+	test.ctx.getInputData = () => Array.from({ length: size }, (_, i) => row(i + 1));
+	return test;
+}
+test('video rows: one comparison for a full sheet, no key, prompts, addresses or extra data sent', async () => {
+	const { ctx, publicCalls, calls } = context({ credential: false,
+		params: { resource: 'batch', operation: 'compareVideoRows', rowId: 'sku', rowImage: 'photo', rowRetakes: 3 },
+		publicApi: videoModels.map(model => videoQuote(24, model, { basis: { duration_seconds: 6, resolution: '720p', generate_audio: false, frames: 1 } })) });
+	ctx.getInputData = () => Array.from({ length: 24 }, (_, i) => row(i));
+	const result = await run(ctx);
+	assert.equal(calls.length, 0);
+	assert.equal(result.length, 1);
+	assert.equal(publicCalls.length, 3);
+	assert.equal(result[0].pairedItem.length, 24);
+	assert.equal(result[0].json.output_seconds, 144);
+	assert.equal(result[0].json.quotes[0].total_usd, 6.48);
+	assert.equal(result[0].json.quotes[0].remaining_usd, 6.21);
+	assert.equal(result[0].json.quotes[0].including_extra_takes_usd, 7.29);
+	for (const [i, call] of publicCalls.entries()) {
+		assert.deepEqual(call.body, { model: videoModels[i], count: 24, frames: 1, duration: 6, resolution: '720p', generate_audio: false });
+		assert.match(call.url, /\/estimate$/);
+		assert.equal(call.headers['X-GenMagic-Client'], 'n8n-node/' + PACKAGE_JSON_VERSION + '.rows');
+		assert.match(result[0].json.quotes[i].get_key, /utm_campaign=video-rows/);
+	}
+});
+test('video rows: connecting a key checks the first actual batch, still spends nothing', async () => {
+	const { ctx, calls } = fromRows({}, [videoQuote(1), exactQuote(1)]);
+	const [result] = await run(ctx);
+	assert.equal(result.json.started, false);
+	assert.equal(calls.length, 2);
+	assert.equal(calls[1].body.estimate_only, true);
+	assert.deepEqual(calls[1].body.items, [{ custom_id: 'sku-1', prompt: 'Private prompt 1' }]);
+});
+test('video rows: the remaining rows are submitted once, in order, and a transport retry keeps the same key', async () => {
+	const { ctx, calls } = fromRows({ rowScope: 'rest', rowStart: true, rowMaximum: 54, rowOrder: 'order-94' },
+		[videoQuote(2), exactQuote(2), {statusCode:503}, {statusCode:202,body:{id:'b1'}}]);
+	const result = await run(ctx);
+	assert.equal(result.length, 1);
+	assert.equal(result[0].json.id, 'b1');
+	assert.equal(calls.length, 4);
+	assert.equal(calls[2].headers['Idempotency-Key'], 'rows-rest-order-94');
+	assert.equal(calls[2].body.max_total_cents, 54);
+	assert.deepEqual(calls[2].body.items.map(x => x.custom_id), ['sku-2', 'sku-3']);
+	assert.deepEqual(calls[2], calls[3]);
+});
+test('video rows: returning a funding gap above the free batch limit never leaks the private payment URL', async () => {
+	const { ctx, calls } = fromRows({ rowScope: 'all', rowStart: true, rowMaximum: 650, rowOrder: 'order-1' },
+		[videoQuote(24, undefined, {covered:false, balance_usd: .5, funding:{shortfall_usd:5.98,recommended_pack:{amount_usd:10,pay_url:'secret'}}})], 24);
+	const [r] = await run(ctx);
+	assert.equal(calls.length, 1);
+	assert.equal(r.json.shortfall_usd, 5.98);
+	assert.equal(r.json.top_up_usd, 10);
+	assert.equal(r.json.started, false);
+	assert.doesNotMatch(JSON.stringify(r.json), /secret/);
+});
+test('video rows: refuse malformed or ambiguous inputs before quoting', async () => {
+	for (const [options, inputs] of [[{},[row(1),row(1)]], [{rowScope:'rest'}, [row(1)]], [{rowImage:'other'}, [row(2)]],
+		[{},[row(1),{json:{}}]], [{rowSeconds:5},[row(1)]], [{rowModel:'auto'},[row(1)]], [{rowScope:'bad'},[row(1)]]]) {
+		const { ctx, calls } = fromRows(options, []);
+		ctx.getInputData = () => inputs;
+		await assert.rejects(run(ctx), NodeOperationError);
+		assert.equal(calls.length, 0);
+	}
+	await assert.rejects(run(fromRows({}, [], 101).ctx), /100 rows/);
+});
+test('video rows: no start on a missing or inadequate limit, wrong price, new settings, missing balance or exhausted key', async () => {
+	const valid = {rowStart:true,rowMaximum:27,rowOrder:'trial'};
+	for (const [overrides, api, error] of [
+		[{rowMaximum:0}, [videoQuote(1)],true], [{rowOrder:''}, [videoQuote(1)],true], [{rowMaximum:26}, [videoQuote(1)],true],
+		[{}, [videoQuote(1), exactQuote(1,{estimated_total_cents:29})],true], [{}, [videoQuote(1),exactQuote(1,{duration:4})],true],
+		[{}, [videoQuote(1,undefined,{covered:undefined})],false], [{}, [videoQuote(1),exactQuote(1,{covered:false})],false],
+		[{}, [videoQuote(1,undefined,{api_key_budget:{within_key_limit:false}})],false], [{}, [videoQuote(1),exactQuote(1,{api_key_budget:{within_key_limit:false}})],false],
+		[{rowStart:'false'}, [videoQuote(1),exactQuote(1)],false],
+	]) {
+		const { ctx, calls } = fromRows({...valid,...overrides},api);
+		if (error) await assert.rejects(run(ctx), NodeOperationError);
+		else assert.equal((await run(ctx))[0].json.started,false);
+		assert.ok(calls.every(c => c.url.endsWith('/estimate') || c.body.estimate_only === true));
+	}
+});
+test('a later loop iteration must not replay the first even at item zero', async () => {
+	const make = async (iteration, idempotencyKey = '') => {
+		const { ctx, calls } = context({
+			params: {resource: 'text', operation: 'generate', prompt:'Hi', model:'qwen/qwen3.8-27b:free', options:{}, forCustomer: {idempotencyKey}},
+			api: [{body:{text:'Hello'}}],
+		});
+		ctx.getExecutionId = ()=>'123';
+		ctx.getWorkflowDataProxy = () => ({$runIndex:iteration});
+		await run(ctx);
+		return calls[0].headers['Idempotency-Key'];
+	};
+	assert.notEqual(await make(0), await make(1));
+	assert.equal(await make(0), await make(0));
+	assert.equal(await make(1,'sheet-127'), 'sheet-127');
+	await assert.rejects(make(2, 'a'.repeat(256)), NodeOperationError);
+});

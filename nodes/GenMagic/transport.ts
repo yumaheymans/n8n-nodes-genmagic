@@ -2,7 +2,7 @@
  * The one way this node talks to GenMagic's public REST API (https://genmagic.co/openapi.json).
  *
  * Every call authenticates with the user's GenMagic credential (a Bearer API key), except the
- * read of the public model catalog behind the dropdowns (genMagicPublicRequest). Every call names
+ * read of the public catalog and anonymous price checks (genMagicPublicRequest). Every call names
  * this integration in the X-GenMagic-Client header so the key owner's usage through n8n
  * can be told apart from their other API use, and turns GenMagic's OpenAI-style error
  * body ({ error: { message, code } }) into one clear NodeApiError. Generations report
@@ -18,12 +18,12 @@ import type {
 	INode,
 	JsonObject,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
+import { NodeApiError, sleep } from 'n8n-workflow';
 
 export const BASE_URL = 'https://genmagic.co';
 
 /** This package's version, sent as X-GenMagic-Client. The tests fail when it differs from package.json. */
-export const PACKAGE_VERSION = '0.5.2';
+export const PACKAGE_VERSION = '0.6.0';
 
 const UTM = 'utm_source=n8n&utm_medium=integration&utm_campaign=agent-platforms';
 const KEYS_URL = `${BASE_URL}/get-api-key?${UTM}`;
@@ -51,12 +51,18 @@ export interface GenMagicResponse {
 
 export interface RequestOptions {
 	body?: IDataObject;
+	/** Separate spreadsheet quotes and submissions from regular n8n calls. */
+	videoRows?: boolean;
 	qs?: IDataObject;
 	/** The response is a file (speech, music) rather than JSON. */
 	expectFile?: boolean;
 	/** Milliseconds. Generations can take a while, so the default is generous. */
 	timeout?: number;
 	itemIndex?: number;
+	/** Stable Idempotency-Key sent on billable POSTs so transient transport retries never double-charge. */
+	idempotencyKey?: string;
+	/** Max automatic retries on transient transport failures when idempotencyKey is set (default 2). */
+	maxRetries?: number;
 }
 
 /** An authenticated call with the user's GenMagic credential. */
@@ -84,20 +90,39 @@ export async function genMagicPublicRequest(
 	return await send.call(this, false, method, path, options);
 }
 
+function retryWaitMs(headers: IDataObject | undefined, attempt: number): number {
+	const raw = headers ? header(headers, 'retry-after') : undefined;
+	const sec = raw ? Number(raw) : NaN;
+	if (Number.isFinite(sec) && sec > 0 && sec <= 30) return Math.round(sec * 1000);
+	return Math.min(4_000, 500 * 2 ** attempt);
+}
+
 async function send(
 	this: Context,
 	authenticate: boolean,
 	method: IHttpRequestMethods,
 	path: string,
-	{ body, qs, expectFile = false, timeout = 180_000, itemIndex }: RequestOptions,
+	{
+		body,
+		qs,
+		expectFile = false,
+		timeout = 180_000,
+		itemIndex,
+		idempotencyKey,
+		videoRows = false,
+		maxRetries = 2,
+	}: RequestOptions,
 ): Promise<GenMagicResponse> {
+	const key = typeof idempotencyKey === 'string' && idempotencyKey.trim() ? idempotencyKey.trim().slice(0, 255) : undefined;
+	const headers: IDataObject = {
+		Accept: expectFile ? 'audio/*, application/json' : 'application/json',
+		'X-GenMagic-Client': `n8n-node/${PACKAGE_VERSION}${videoRows ? '.rows' : ''}`,
+		...(key ? { 'Idempotency-Key': key } : {}),
+	};
 	const options: IHttpRequestOptions = {
 		method,
 		url: `${BASE_URL}${path}`,
-		headers: {
-			Accept: expectFile ? 'audio/*, application/json' : 'application/json',
-			'X-GenMagic-Client': `n8n-node/${PACKAGE_VERSION}`,
-		},
+		headers,
 		qs,
 		body,
 		encoding: expectFile ? 'arraybuffer' : 'json',
@@ -106,15 +131,40 @@ async function send(
 		ignoreHttpStatusErrors: true,
 		timeout,
 	};
-	const response = (
-		authenticate
-			? await this.helpers.httpRequestWithAuthentication.call(this, 'genMagicApi', options)
-			: await this.helpers.httpRequest(options)
-	) as IN8nHttpFullResponse;
-	if (response.statusCode >= 400) {
+	const retries = authenticate && key ? Math.max(0, maxRetries) : 0;
+
+	for (let attempt = 0; ; attempt++) {
+		let response: IN8nHttpFullResponse;
+		try {
+			response = (
+				authenticate
+					? await this.helpers.httpRequestWithAuthentication.call(this, 'genMagicApi', options)
+					: await this.helpers.httpRequest(options)
+			) as IN8nHttpFullResponse;
+		} catch (err) {
+			if (attempt < retries) {
+				await sleep(retryWaitMs(undefined, attempt));
+				continue;
+			}
+			throw new NodeApiError(this.getNode(), err as JsonObject, { itemIndex });
+		}
+
+		if (response.statusCode < 400) {
+			return { body: response.body, headers: response.headers ?? {} };
+		}
+
+		const { code } = errorBody(response.body);
+		const retryable =
+			(response.statusCode === 409 && code === 'idempotency_in_flight') ||
+			response.statusCode === 502 ||
+			response.statusCode === 503 ||
+			response.statusCode === 504;
+		if (retryable && attempt < retries) {
+			await sleep(retryWaitMs(response.headers, attempt));
+			continue;
+		}
 		throw apiError(this.getNode(), response.statusCode, response.body, itemIndex);
 	}
-	return { body: response.body, headers: response.headers ?? {} };
 }
 
 /** GenMagic's error envelope, from a parsed JSON body or the raw bytes of a file request. `payUrl`: on a refusal for
@@ -240,6 +290,7 @@ export function metering(headers: IDataObject): IDataObject {
 	const balance = usd('X-Credits-Remaining');
 	if (cost !== undefined) out.cost_usd = cost;
 	if (balance !== undefined) out.balance_usd = balance;
+	if (header(headers, 'x-idempotency-replayed') === 'true') out.replayed = true;
 	return out;
 }
 

@@ -1,0 +1,49 @@
+{
+  "comparison": "Veo 3.1 Lite · $0.27 first · $6.48 for 24 · $7.29 with 3 extra\nSeedance 2.0 Mini · $0.369 first · $8.856 for 24 · $9.963 with 3 extra\nWan 3.0 · $0.54 first · $12.96 for 24 · $14.58 with 3 extra",
+  "rows": 24,
+  "output_seconds": 144,
+  "duration": 6,
+  "resolution": "720p",
+  "aspect_ratio": "9:16",
+  "generate_audio": false,
+  "opening_photos": false,
+  "extra_takes_budgeted": 3,
+  "started": false,
+  "quotes": [
+    {
+      "summary": "Veo 3.1 Lite · $0.27 first · $6.48 for 24 · $7.29 with 3 extra",
+      "model": "google/veo-3.1-lite",
+      "first_usd": 0.27,
+      "total_usd": 6.48,
+      "remaining_usd": 6.21,
+      "including_extra_takes_usd": 7.29,
+      "median_seconds_per_clip": 45,
+      "p90_seconds_per_clip": 77,
+      "get_key": "https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=node&utm_campaign=video-rows&model=google%2Fveo-3.1-lite"
+    },
+    {
+      "summary": "Seedance 2.0 Mini · $0.369 first · $8.856 for 24 · $9.963 with 3 extra",
+      "model": "bytedance/seedance-2.0-mini",
+      "first_usd": 0.369,
+      "total_usd": 8.856,
+      "remaining_usd": 8.487,
+      "including_extra_takes_usd": 9.963,
+      "median_seconds_per_clip": 154,
+      "p90_seconds_per_clip": 224,
+      "get_key": "https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=node&utm_campaign=video-rows&model=bytedance%2Fseedance-2.0-mini"
+    },
+    {
+      "summary": "Wan 3.0 · $0.54 first · $12.96 for 24 · $14.58 with 3 extra",
+      "model": "alibaba/wan-3.0",
+      "first_usd": 0.54,
+      "total_usd": 12.96,
+      "remaining_usd": 12.42,
+      "including_extra_takes_usd": 14.58,
+      "median_seconds_per_clip": 152,
+      "p90_seconds_per_clip": 317,
+      "get_key": "https://genmagic.co/get-api-key?utm_source=n8n&utm_medium=node&utm_campaign=video-rows&model=alibaba%2Fwan-3.0"
+    }
+  ],
+  "next": "Keep these inputs and switch to Make Videos From Rows. Check First Row Only before rendering. Then select Remaining Rows to skip it.",
+  "batch_limit": "12 rows before purchase. Up to 100 after adding credit once (from $5) or with a plan."
+}

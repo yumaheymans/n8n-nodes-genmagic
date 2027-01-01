@@ -68,6 +68,15 @@ export const customerFields: INodeProperties[] = [
 				default: 100,
 				description: 'A request whose price is above this is refused and not charged',
 			},
+			{
+				displayName: 'Idempotency Key',
+				name: 'idempotencyKey',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. order-4821-hero',
+				description:
+					'Optional unique reference per item, up to 255 characters. Automatic retries use the same reference. Set your own to retry unchanged work across executions within 24 hours.',
+			},
 		],
 	},
 ];
